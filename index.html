@@ -84,7 +84,7 @@ button.alt{background:none;border:1px solid var(--line);color:var(--ink)}
 
 <section>
 <h2>Add your own product</h2>
-<label><b>Photo of the nutrition label</b> (fills the boxes for you)<input id="label" type="file" accept="image/*" capture="environment"></label>
+<label><b>Photo of the nutrition label</b> (fills the boxes for you)<input id="label" type="file" accept="image/*"></label>
 <button type="button" class="alt" id="scan">Scan barcode with camera</button>
 <div id="reader"></div>
 <label>Or take a sharp, close photo of the barcode<input id="shot" type="file" accept="image/*" capture="environment"></label>
@@ -289,7 +289,7 @@ $("shot").onchange=async()=>{
  $("shot").value="";
 };
 async function shrink(file){
- const img=await createImageBitmap(file),k=Math.min(1,1600/Math.max(img.width,img.height));
+ const img=await createImageBitmap(file),k=Math.min(1,2400/Math.max(img.width,img.height));
  const c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
  return c.toDataURL("image/jpeg",0.85).split(",")[1];
