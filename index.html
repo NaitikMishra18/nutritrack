@@ -84,6 +84,7 @@ button.alt{background:none;border:1px solid var(--line);color:var(--ink)}
 
 <section>
 <h2>Add your own product</h2>
+<label><b>Photo of the nutrition label</b> (fills the boxes for you)<input id="label" type="file" accept="image/*" capture="environment"></label>
 <button type="button" class="alt" id="scan">Scan barcode with camera</button>
 <div id="reader"></div>
 <label>Or take a sharp, close photo of the barcode<input id="shot" type="file" accept="image/*" capture="environment"></label>
@@ -286,6 +287,26 @@ $("shot").onchange=async()=>{
   if(valid(code))lookup(code);else $("pmsg").textContent="Misread. Try another photo or type the number.";
  }catch(e){$("pmsg").textContent="No barcode found. Get closer in good light, or type the number."}
  $("shot").value="";
+};
+async function shrink(file){
+ const img=await createImageBitmap(file),k=Math.min(1,1600/Math.max(img.width,img.height));
+ const c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
+ c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+ return c.toDataURL("image/jpeg",0.85).split(",")[1];
+}
+$("label").onchange=async()=>{
+ const f=$("label").files[0];if(!f)return;
+ const msg=t=>$("pmsg").textContent=t;
+ await stopScan();["cn","code",...NEW].forEach(i=>$(i).value="");
+ msg("Reading the label...");$("label").disabled=$("cadd").disabled=true;
+ try{
+  const{data,error}=await db.functions.invoke("read-label",{body:{image:await shrink(f)}});
+  if(error){const d=await error.context?.json?.().catch(()=>null);throw new Error(d?.error||d?.message||error.message)}
+  $("cn").value=data.name||"";
+  NEW.forEach((id,i)=>$(id).value=typeof data.values?.[i]=="number"?data.values[i]:"");
+  msg("Done. Compare with the packet, fill any blanks, enter grams, then press Add.");
+ }catch(e){msg("Couldn't read it: "+e.message)}
+ $("label").disabled=$("cadd").disabled=false;$("label").value="";
 };
 $("lookup").onclick=()=>lookup($("code").value.trim());
 let cam=null;
