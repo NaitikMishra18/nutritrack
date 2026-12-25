@@ -86,6 +86,7 @@ button.alt{background:none;border:1px solid var(--line);color:var(--ink)}
 <h2>Add your own product</h2>
 <button type="button" class="alt" id="scan">Scan barcode with camera</button>
 <div id="reader"></div>
+<label>Or take a sharp, close photo of the barcode<input id="shot" type="file" accept="image/*" capture="environment"></label>
 <label>Or type the barcode number<input id="code" inputmode="numeric"></label>
 <button type="button" class="alt" id="lookup">Look up</button>
 <p id="pmsg" class="mute">Values are per 100 g. * means required; leave others blank if the packet does not say.</p>
@@ -271,9 +272,21 @@ async function lookup(code){
   const na=g("sodium")===""?"":Math.round(g("sodium")*1000);
   $("cn").value=j.product.product_name||"";
   [kcal,g("proteins"),g("carbohydrates"),g("fat"),g("sugars"),g("added-sugars"),g("fiber"),g("saturated-fat"),g("trans-fat"),na].forEach((v,i)=>$(NEW[i]).value=v);
-  msg("Found. Check against the packet, fill any blanks, enter grams, then press Add.");
+  msg("Barcode "+code+": "+(j.product.product_name||"unnamed product")+". This data is volunteer-entered and can be wrong. Compare with the packet before pressing Add.");
  }catch(e){msg("Couldn't reach Open Food Facts. Type the values instead.")}
 }
+// The last digit of a barcode checks the others, so most misreads are caught
+const valid=c=>/^(\d{8}|\d{12,14})$/.test(c)&&[...c].reverse().reduce((a,d,i)=>a+d*(i%2?3:1),0)%10===0;
+const reader=id=>new Html5Qrcode(id,{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
+$("shot").onchange=async()=>{
+ const f=$("shot").files[0];if(!f)return;
+ await stopScan();$("pmsg").textContent="Reading the photo...";
+ try{
+  const r=reader("reader"),code=await r.scanFile(f,false);r.clear();
+  if(valid(code))lookup(code);else $("pmsg").textContent="Misread. Try another photo or type the number.";
+ }catch(e){$("pmsg").textContent="No barcode found. Get closer in good light, or type the number."}
+ $("shot").value="";
+};
 $("lookup").onclick=()=>lookup($("code").value.trim());
 let cam=null;
 async function stopScan(){
@@ -284,8 +297,13 @@ $("scan").onclick=async()=>{
  if(cam)return stopScan();
  $("scan").disabled=true;
  try{
-  cam=new Html5Qrcode("reader");
-  await cam.start({facingMode:"environment"},{fps:10,qrbox:{width:250,height:120}},text=>{if(cam){stopScan();lookup(text)}});
+  cam=reader("reader");let last="";
+  const box=(w,h)=>({width:Math.floor(w*0.9),height:Math.floor(h*0.45)});
+  await cam.start({facingMode:"environment"},{fps:15,qrbox:box,videoConstraints:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}},text=>{
+   // accept only a valid code that is read the same way twice
+   if(!cam||!valid(text))return;
+   if(text!==last){last=text;return}
+   stopScan();lookup(text)});
   $("scan").textContent="Stop camera";
  }catch(e){cam=null;$("pmsg").textContent="Camera not available. Allow camera access, or type the number."}
  $("scan").disabled=false;
