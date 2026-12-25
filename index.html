@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NutriTrack</title>
+<style>
+:root{--bg:#f4f7f4;--card:#fff;--ink:#17231b;--mute:#5d6b61;--line:#d8e1da;--acc:#1f7a4a;--on:#fff;--bad:#b3362b}
+@media(prefers-color-scheme:dark){:root{--bg:#101612;--card:#19211c;--ink:#e8efe9;--mute:#9bab9f;--line:#2e3a32;--acc:#5cc98c;--on:#08200f;--bad:#ff8a7d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h1{margin:4px 0;font-size:26px}h2{margin:0 0 8px;font-size:18px}
+label{display:block;margin:10px 0 0;color:var(--mute);font-size:13px}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button{padding:10px 16px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font:600 14px system-ui;cursor:pointer;margin-top:12px}
+button.alt{background:none;border:1px solid var(--line);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px}
+.bar{height:9px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+.row button{margin:0;padding:2px 9px}
+.mute{color:var(--mute);font-size:13px}.err{color:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>NutriTrack</h1>
+<p class="mute">Know your daily targets and track what you eat.</p>
+
+<section id="auth">
+<h2>Log in</h2>
+<form id="af">
+<label>Email<input id="email" type="email" required autocomplete="email"></label>
+<label>Password (at least 6 characters)<input id="pass" type="password" required minlength="6" autocomplete="current-password"></label>
+<p id="aerr" class="err"></p>
+<button>Log in</button> <button type="button" class="alt" id="signup">Create account</button>
+</form>
+</section>
+<p id="sync" class="err"></p>
+<button class="alt" id="logout" hidden>Log out</button>
+
+<section id="quiz" hidden>
+<h2>10 questions</h2>
+<form id="qf" novalidate>
+<div class="grid">
+<label>1. Age<input id="age" type="number"></label>
+<label>2. Sex<select id="sex"><option value="m">Male</option><option value="f">Female</option></select></label>
+<label>3. Height (cm)<input id="h" type="number"></label>
+<label>4. Weight (kg)<input id="w" type="number" step="0.1"></label>
+<label>5. Your day, not counting workouts<select id="act"><option value="1.2">Mostly sitting (study, desk, online)</option><option value="1.3">College classes, some walking</option><option value="1.38">Busy campus day: classes, lots of walking</option><option value="1.45">On my feet most of the day</option><option value="1.6">Heavy physical work</option></select></label>
+<label>6. Workout days per week<select id="days"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+<label>7. Workout type<select id="type"><option value="none">None</option><option value="gym">Gym / strength</option><option value="cardio">Cardio / sports</option><option value="both">Gym and sports / cardio</option></select></label>
+<label>8. Goal<select id="goal"><option value="keep">Maintain</option><option value="lose">Lose fat</option><option value="gain">Gain muscle</option></select></label>
+<label>9. Target weight (kg)<input id="tw" type="number" step="0.1"></label>
+<label>10. Food preference<select id="diet"><option value="0">Vegetarian</option><option value="1">Eggs too</option><option value="2">Non-veg</option></select></label>
+</div>
+<p id="qerr" class="err"></p>
+<button>Get my targets</button>
+</form>
+</section>
+
+<div id="app" hidden>
+<section>
+<h2>Today</h2>
+<div id="totals"></div>
+<div id="more"></div>
+<p id="note" class="mute"></p>
+<button class="alt" id="edit">Change my answers</button>
+</section>
+
+<section>
+<h2>Add food</h2>
+<label>Search<input id="search" placeholder="name or barcode number"></label>
+<label>Food<select id="food"></select></label>
+<div class="grid">
+<label>Amount<input id="qty" type="number" min="0" step="0.5" value="1"></label>
+<label>Measured in<select id="unit"></select></label>
+</div>
+<p id="prev" class="mute"></p>
+<button id="add">Add</button>
+</section>
+
+<section>
+<h2>Add your own product</h2>
+<button type="button" class="alt" id="scan">Scan barcode with camera</button>
+<div id="reader"></div>
+<label>Or type the barcode number<input id="code" inputmode="numeric"></label>
+<button type="button" class="alt" id="lookup">Look up</button>
+<p id="pmsg" class="mute">Values are per 100 g. * means required; leave others blank if the packet does not say.</p>
+<div class="grid">
+<label>Name<input id="cn"></label>
+<label>Calories (kcal) *<input id="ck" type="number" min="0" step="any"></label>
+<label>Protein (g) *<input id="cp" type="number" min="0" step="any"></label>
+<label>Total carbohydrate (g) *<input id="cc" type="number" min="0" step="any"></label>
+<label>Total sugar (g)<input id="x0" type="number" min="0" step="any"></label>
+<label>Added sugar (g)<input id="x1" type="number" min="0" step="any"></label>
+<label>Dietary fibre (g)<input id="x2" type="number" min="0" step="any"></label>
+<label>Total fat (g) *<input id="cf" type="number" min="0" step="any"></label>
+<label>Saturated fat (g)<input id="x3" type="number" min="0" step="any"></label>
+<label>Trans fat (g)<input id="x4" type="number" min="0" step="any"></label>
+<label>Sodium (mg)<input id="x5" type="number" min="0" step="any"></label>
+<label>Grams eaten<input id="cg" type="number"></label>
+</div>
+<label style="display:flex;gap:8px;align-items:center"><input id="keep" type="checkbox" checked style="width:auto">Packaged product sold in shops: save it to the food list</label>
+<p id="cerr" class="err"></p>
+<button id="cadd">Add</button>
+</section>
+
+<section><h2>Eaten today</h2><div id="log"></div></section>
+</div>
+<p class="mute">Built-in food values are typical estimates, not lab data, and home cooking varies. The added sugar limit is 10% of your calories (WHO guideline). Targets are estimates for healthy adults, not medical advice. Your answers and food log are saved to your account. Products you save to the food list are visible to everyone who logs in. Packaged product data from barcodes comes from Open Food Facts.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="config.js"></script>
+<script>
+// name, kcal, protein, carbs, fat (per 100 g), diet level, serving name, serving grams
+const FOODS=[
+["Roti (wheat)",260,9,50,3,0,"piece",40],["Cooked rice",130,2.7,28,0.3,0,"katori",150],
+["Dal (cooked)",105,6,14,2.5,0,"katori",150],["Rajma (cooked)",125,7,18,3,0,"katori",150],
+["Chole (cooked)",150,7,20,5,0,"katori",150],["Paneer",290,18,4,22,0,"piece",25],
+["Curd",62,3.5,5,3,0,"katori",150],["Milk (toned)",60,3.2,5,3,0,"glass",250],
+["Banana",89,1.1,23,0.3,0,"piece",100],["Apple",52,0.3,14,0.2,0,"piece",150],
+["Oats (dry)",389,17,66,7,0,"spoon",10],["Peanuts",567,26,16,49,0,"spoon",10],
+["Soya chunks (dry)",345,52,33,0.5,0,"katori",40],["Poha (cooked)",160,3,28,4,0,"plate",200],
+["Idli",130,4,27,0.5,0,"piece",40],["Ghee",900,0,0,100,0,"spoon",5],
+["Peanut butter",590,25,20,50,0,"spoon",16],["Brown bread",250,9,45,3.5,0,"slice",30],
+["White bread",265,9,49,3.2,0,"slice",30],["Paratha (plain)",300,7,42,12,0,"piece",60],
+["Dosa (plain)",170,4,29,4,0,"piece",80],["Upma (cooked)",130,3,19,5,0,"plate",200],
+["Khichdi",120,4,20,2.5,0,"katori",150],["Mixed veg sabzi",90,2.5,9,5,0,"katori",150],
+["Aloo sabzi",120,2,17,5,0,"katori",150],["Sprouts (moong)",30,3,6,0.2,0,"katori",100],
+["Potato (boiled)",87,2,20,0.1,0,"piece",100],["Almonds",579,21,22,50,0,"piece",1.2],
+["Chia seeds",486,17,42,31,0,"spoon",12],["Pumpkin seeds",559,30,11,49,0,"spoon",10],
+["Whey protein powder",400,78,8,6,0,"scoop",32],["Sugar",387,0,100,0,0,"spoon",5],
+["Tea with milk and sugar",50,1.5,7,1.7,0,"cup",150],["Samosa",300,5,32,17,0,"piece",80],
+["Maggi noodles (dry)",430,9,63,16,0,"pack",70],["Omelette",170,11,1.5,13,1,"egg",60],
+["Chicken curry",150,14,4,9,2,"katori",150],
+["Boiled egg",155,13,1.1,11,1,"piece",50],["Chicken breast (cooked)",165,31,0,3.6,2,"piece",120],
+["Fish (cooked)",140,22,0,5,2,"piece",100]];
+const X={"Roti (wheat)":[1,0,7,0.7,0,200],"Cooked rice":[0.1,0,0.4,0.1,0,2],"Dal (cooked)":[1,0,4,0.5,0,250],"Rajma (cooked)":[1,0,6,0.4,0,250],"Chole (cooked)":[2,0,6,0.6,0,300],"Paneer":[2.5,0,0,14,0,20],"Curd":[4,0,0,2,0.1,45],"Milk (toned)":[5,0,0,2,0.1,45],"Banana":[12,0,2.6,0.1,0,1],"Apple":[10,0,2.4,0,0,1],"Oats (dry)":[1,0,10,1.2,0,5],"Peanuts":[4,0,8.5,7,0,18],"Soya chunks (dry)":[7,0,13,0.1,0,10],"Poha (cooked)":[1,0.5,1.5,0.7,0,250],"Idli":[0.5,0,1.5,0.1,0,250],"Ghee":[0,0,0,62,4,2],"Peanut butter":[8,4,6,10,0,350],"Brown bread":[4,3,6,0.7,0,450],"White bread":[5,4,2.7,0.8,0,480],"Paratha (plain)":[1.5,0,6,5,0.2,300],"Dosa (plain)":[0.5,0,1.5,0.8,0,300],"Upma (cooked)":[1,0,1.5,1,0,300],"Khichdi":[0.5,0,2,1,0,250],"Mixed veg sabzi":[3,0,3,0.8,0,300],"Aloo sabzi":[1.5,0,2,0.8,0,300],"Sprouts (moong)":[4,0,1.8,0,0,6],"Potato (boiled)":[0.9,0,1.8,0,0,4],"Almonds":[4,0,12.5,3.8,0,1],"Chia seeds":[0,0,34,3.3,0.1,16],"Pumpkin seeds":[1.4,0,6,9,0,7],"Whey protein powder":[5,0,0,3,0,200],"Sugar":[100,100,0,0,0,1],"Tea with milk and sugar":[7,5.5,0,1,0,20],"Samosa":[2,0,3,5,0.5,400],"Maggi noodles (dry)":[2,1,3,7,0.1,1100],"Omelette":[0.7,0,0,3.3,0,300],"Chicken curry":[2,0,1,2.5,0,350],"Boiled egg":[1.1,0,0,3.3,0,124],"Chicken breast (cooked)":[0,0,0,1,0,75],"Fish (cooked)":[0,0,0,1.2,0,60]};
+const EXTRA=[["Total sugar","g"],["Added sugar","g"],["Dietary fibre","g"],["Saturated fat","g"],["Trans fat","g"],["Sodium","mg"]];
+const NEW=["ck","cp","cc","cf","x0","x1","x2","x3","x4","x5"];
+const $=id=>document.getElementById(id);
+const day=()=>new Date().toLocaleDateString("en-CA");
+let S={p:null,logs:{}},user=null,queue=Promise.resolve();
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const save=()=>{
+ if(!user)return;
+ const row={user_id:user.id,data:JSON.parse(JSON.stringify({p:S.p,logs:S.logs}))};
+ queue=queue.then(async()=>{const{error}=await db.from("user_data").upsert(row);$("sync").textContent=error?"Not saved: "+error.message:""});
+};
+const IDS=["age","sex","h","w","act","days","type","goal","tw","diet"];
+
+function targets(p){
+ const bmr=10*p.w+6.25*p.h-5*p.age+(p.sex=="m"?5:-161);
+ let k=bmr*(+p.act+p.days*0.05);
+ if(p.goal=="lose")k=Math.max(k-400,bmr,p.sex=="m"?1500:1200);
+ if(p.goal=="gain")k+=300;
+ const prot=p.w*(p.type=="gym"||p.type=="both"?1.6:p.type=="cardio"?1.3:1);
+ const fat=k*0.25/9;
+ return{Calories:k,Protein:prot,Carbs:(k-prot*4-fat*9)/4,Fat:fat};
+}
+function check(p){
+ if(!(p.age>=18&&p.age<=80))return"This calculator is for ages 18 to 80.";
+ if(!(p.h>=130&&p.h<=220))return"Enter height in cm (130 to 220).";
+ if(!(p.w>=35&&p.w<=200))return"Enter weight in kg (35 to 200).";
+ const min=18.5*(p.h/100)**2;
+ if(!(p.tw>=min&&p.tw<=200))return"Target weight should be at least "+Math.ceil(min)+" kg for your height.";
+ if(p.goal=="lose"&&(p.w<=min||p.tw>=p.w))return"To lose fat, your target must be below your weight, and your weight must be above the healthy minimum.";
+ if(p.goal=="gain"&&p.tw<=p.w)return"To gain, your target must be above your weight.";
+ return"";
+}
+const today=()=>S.logs[day()]||(S.logs[day()]=[]);
+function render(){
+ const ok=!!S.p;$("app").hidden=!ok;$("quiz").hidden=ok||!user;
+ if(!ok)return;
+ const t=targets(S.p),keys=["Calories","Protein","Carbs","Fat"];
+ $("totals").innerHTML=keys.map((n,i)=>{const got=today().reduce((a,e)=>a+e.v[i],0),u=i?"g":"kcal";
+  return`<div class="row" style="border:0;padding:6px 0 2px"><b>${n}</b><span>${Math.round(got)} / ${Math.round(t[n])} ${u}</span></div><div class="bar"><i style="width:${Math.min(100,got/t[n]*100)}%"></i></div>`}).join("");
+ const sum=i=>today().reduce((a,e)=>a+(e.v[i]||0),0);
+ const added=sum(5),max=t.Calories*0.1/4;
+ $("more").innerHTML=`<div class="row" style="border:0;padding:6px 0 2px"><b>Added sugar (limit)</b><span class="${added>max?"err":""}">${+added.toFixed(1)} / ${Math.round(max)} g${added>max?" · over limit":""}</span></div><div class="bar"><i style="width:${Math.min(100,added/max*100)}%;${added>max?"background:var(--bad)":""}"></i></div>`;
+ $("more").append(...EXTRA.map(([n,u],i)=>{
+  if(i==1)return"";
+  const d=document.createElement("div");d.className="row";
+  const l=document.createElement("span");l.textContent=n;
+  const r=document.createElement("span");r.textContent=+sum(i+4).toFixed(1)+" "+u;
+  d.append(l,r);return d}));
+ $("note").textContent="Goal: "+{keep:"maintain",lose:"lose fat",gain:"gain muscle"}[S.p.goal]+", target weight "+S.p.tw+" kg.";
+ $("log").replaceChildren(...today().map((e,i)=>{
+  const d=document.createElement("div");d.className="row";
+  const s=document.createElement("span");s.textContent=`${e.name} (${Math.round(e.g)} g): ${Math.round(e.v[0])} kcal, ${Math.round(e.v[1])} g protein`;
+  const b=document.createElement("button");b.className="alt";b.textContent="✕";b.ariaLabel="Remove "+e.name;
+  b.onclick=()=>{today().splice(i,1);save();render()};d.append(s,b);return d}));
+ if(!today().length)$("log").textContent="Nothing yet.";
+}
+let shared=[],store=null;
+
+function products(){
+ const m=new Map();shared.forEach(p=>{if(p&&typeof p.name=="string"&&Array.isArray(p.v))m.set(p.name.toLowerCase(),p)});
+ return[...m.values()];
+}
+let choices=[];
+function list(){
+ const q=$("search").value.trim().toLowerCase(),d=S.p?+S.p.diet:2,was=choices[$("food").value]?.name;
+ choices=[...FOODS.filter(f=>f[5]<=d).map(f=>({name:f[0],v:[f[1],f[2],f[3],f[4],...X[f[0]]],serv:f[6],sg:f[7]})),...products()]
+  .filter(f=>f.name.toLowerCase().includes(q)||(q&&f.code===q));
+ $("food").replaceChildren(...choices.map((f,i)=>new Option(f.serv?f.name:f.name+" (added)",i)));
+ const i=choices.findIndex(f=>f.name==was);if(i>=0)$("food").value=i;
+ units();
+}
+function units(){
+ const f=choices[$("food").value];
+ $("unit").replaceChildren(...(f?[...(f.serv?[new Option(f.serv+" ("+f.sg+" g)",f.sg)]:[]),new Option("grams",1)]:[]));
+ if(f&&!f.serv&&$("qty").value<10)$("qty").value=100;
+ if(f&&f.serv&&$("qty").value>=50)$("qty").value=1;
+ preview();
+}
+async function catalogue(){
+ const{data,error}=await db.from("products").select("data").limit(1000);
+ if(!error){shared=data.map(r=>r.data);list()}
+}
+function current(){
+ const f=choices[$("food").value];if(!f)return null;
+ const g=$("qty").value*$("unit").value;
+ return g>0?{name:f.name,g,v:f.v.map(x=>x==null?null:x*g/100)}:null;
+}
+function preview(){
+ const e=current();
+ $("prev").textContent=e?`${Math.round(e.v[0])} kcal · P ${e.v[1].toFixed(1)} g · C ${e.v[2].toFixed(1)} g · F ${e.v[3].toFixed(1)} g`:!choices.length?"Not found. Add it as your own product below.":"Enter an amount.";
+}
+$("search").oninput=list;$("food").onchange=units;
+$("qty").oninput=preview;
+$("unit").onchange=()=>{$("qty").value=$("unit").value==1?100:1;preview()};
+$("add").onclick=()=>{const e=current();if(e){today().push(e);save();render()}};
+$("cadd").onclick=()=>{
+ const name=$("cn").value.trim(),g=+$("cg").value,n=NEW.map(i=>$(i).value);
+ if(!name||!(g>0)||n.some((x,i)=>(i<4&&x==="")||+x<0)){$("cerr").textContent="Fill in the name, grams and every box marked *, with no negative values.";return}
+ $("cerr").textContent="";
+ if($("keep").checked){
+  const item={name:name.slice(0,80),code:$("code").value.trim().slice(0,20),v:n.map(x=>x===""?null:+x)};
+  shared=shared.filter(p=>p.name.toLowerCase()!=item.name.toLowerCase());shared.push(item);
+  db.from("products").upsert({name_key:item.name.toLowerCase(),data:item}).then(({error})=>{if(error)$("cerr").textContent="Couldn't add it to the shared list (someone else may own that name)."});
+ }
+ today().push({name,g,v:n.map(x=>x===""?null:x*g/100)});save();render();
+ ["cn","cg","code",...NEW].forEach(i=>$(i).value="");list();
+};
+$("qf").onsubmit=ev=>{
+ ev.preventDefault();
+ const p={};IDS.forEach(i=>p[i]=["sex","type","goal"].includes(i)?$(i).value:+$(i).value);
+ const err=check(p);$("qerr").textContent=err;
+ if(!err){S.p=p;save();render();list();scrollTo(0,0)}
+};
+$("edit").onclick=()=>{IDS.forEach(i=>$(i).value=S.p[i]);$("app").hidden=true;$("quiz").hidden=false};
+async function lookup(code){
+ const msg=t=>$("pmsg").textContent=t;
+ if(!/^\d{8,14}$/.test(code)){msg("A barcode is 8 to 14 digits.");return}
+ $("code").value=code;["cn",...NEW].forEach(i=>$(i).value="");
+ const known=products().find(p=>p.code===code);
+ if(known){$("cn").value=known.name;known.v.forEach((v,i)=>$(NEW[i]).value=v??"");msg("Found in your food list. Enter the grams and press Add.");return}
+ msg("Looking it up...");
+ try{
+  const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,nutriments");
+  const j=await r.json();
+  if($("code").value!==code)return;
+  if(!j.product){msg("Not in Open Food Facts. Type the values from the packet.");return}
+  const n=j.product.nutriments||{},g=k=>typeof n[k+"_100g"]=="number"?n[k+"_100g"]:"";
+  const kcal=g("energy-kcal")!==""?g("energy-kcal"):g("energy")!==""?Math.round(g("energy")/4.184):"";
+  const na=g("sodium")===""?"":Math.round(g("sodium")*1000);
+  $("cn").value=j.product.product_name||"";
+  [kcal,g("proteins"),g("carbohydrates"),g("fat"),g("sugars"),g("added-sugars"),g("fiber"),g("saturated-fat"),g("trans-fat"),na].forEach((v,i)=>$(NEW[i]).value=v);
+  msg("Found. Check against the packet, fill any blanks, enter grams, then press Add.");
+ }catch(e){msg("Couldn't reach Open Food Facts. Type the values instead.")}
+}
+$("lookup").onclick=()=>lookup($("code").value.trim());
+let cam=null;
+async function stopScan(){
+ const c=cam;cam=null;$("scan").textContent="Scan barcode with camera";
+ if(c)try{await c.stop();c.clear()}catch(e){}
+}
+$("scan").onclick=async()=>{
+ if(cam)return stopScan();
+ $("scan").disabled=true;
+ try{
+  cam=new Html5Qrcode("reader");
+  await cam.start({facingMode:"environment"},{fps:10,qrbox:{width:250,height:120}},text=>{if(cam){stopScan();lookup(text)}});
+  $("scan").textContent="Stop camera";
+ }catch(e){cam=null;$("pmsg").textContent="Camera not available. Allow camera access, or type the number."}
+ $("scan").disabled=false;
+};
+$("af").onsubmit=async e=>{
+ e.preventDefault();$("aerr").textContent="";
+ const{error}=await db.auth.signInWithPassword({email:$("email").value,password:$("pass").value});
+ if(error)$("aerr").textContent=error.message;
+};
+$("signup").onclick=async()=>{
+ if(!$("af").reportValidity())return;
+ const{data,error}=await db.auth.signUp({email:$("email").value,password:$("pass").value});
+ $("aerr").textContent=error?error.message:data.session?"":"Check your email to confirm, then log in.";
+};
+$("logout").onclick=async()=>{await stopScan();await queue;await db.auth.signOut();location.reload()};
+async function start(u){
+ if(!u||user)return;
+ const{data,error}=await db.from("user_data").select("data").maybeSingle();
+ if(error){$("aerr").textContent="Couldn't load your data: "+error.message;return}
+ user=u;if(data)S=data.data;
+ $("auth").hidden=true;$("logout").hidden=false;
+ render();list();catalogue();
+}
+db.auth.onAuthStateChange((e,session)=>setTimeout(()=>start(session?.user),0));
+</script>
+</body>
+</html>
