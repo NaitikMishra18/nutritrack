@@ -297,14 +297,14 @@ async function shrink(file){
 $("label").onchange=async()=>{
  const f=$("label").files[0];if(!f)return;
  const msg=t=>$("pmsg").textContent=t;
- await stopScan();["cn","code",...NEW].forEach(i=>$(i).value="");
+ await stopScan();["cn",...NEW].forEach(i=>$(i).value="");
  msg("Reading the label...");$("label").disabled=$("cadd").disabled=true;
  try{
   const{data,error}=await db.functions.invoke("read-label",{body:{image:await shrink(f)}});
   if(error){const d=await error.context?.json?.().catch(()=>null);throw new Error(d?.error||d?.message||error.message)}
   $("cn").value=data.name||"";
   NEW.forEach((id,i)=>$(id).value=typeof data.values?.[i]=="number"?data.values[i]:"");
-  msg("Done. Compare with the packet, fill any blanks, enter grams, then press Add.");
+  msg("Done. Compare with the packet, fill any blanks, enter grams, then press Add."+($("code").value?" It will be saved with barcode "+$("code").value+"; clear that box if this is a different product.":""));
  }catch(e){msg("Couldn't read it: "+e.message)}
  $("label").disabled=$("cadd").disabled=false;$("label").value="";
 };
