@@ -468,6 +468,13 @@ $("qf").onsubmit=ev=>{
  const err=check(p);$("qerr").textContent=err;
  if(!err){S.p=p;save();list();page("dashboard")}
 };
+function useProduct(p){
+ const n=p.nutriments||{},g=k=>typeof n[k+"_100g"]=="number"?n[k+"_100g"]:"";
+ const kcal=g("energy-kcal")!==""?g("energy-kcal"):g("energy")!==""?Math.round(g("energy")/4.184):"";
+ const na=g("sodium")===""?"":Math.round(g("sodium")*1000);
+ $("cn").value=p.product_name||"";
+ [kcal,g("proteins"),g("carbohydrates"),g("fat"),g("sugars"),g("added-sugars"),g("fiber"),g("saturated-fat"),g("trans-fat"),na].forEach((v,i)=>$(NEW[i]).value=v);
+}
 async function lookup(code){
  const msg=say;
  if(!/^\d{8,14}$/.test(code)){msg("A barcode is 8 to 14 digits.");return}
