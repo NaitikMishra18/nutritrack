@@ -134,7 +134,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <label>New password again<input id="newpw2" type="password" required minlength="8" autocomplete="new-password"></label>
 <p id="pwmsg" class="err"></p><button class="primary">Update password</button></form></div>
 <div class="panel"><h2>Your data</h2><p>A readable report with your profile, targets and food log.</p><button type="button" id="export">Download PDF report</button></div>
-<p class="mute">Your data is saved to your account. The site owner can see it. Saved products are visible to everyone who logs in.</p>
+<p class="mute">Your data is saved to your account. The site owner can see it. Saved products are visible to everyone who logs in, once the site owner approves them.</p>
 </div></div></section>
 <p class="mute">Built-in food values are typical estimates, not lab data. Targets are estimates for healthy adults, not medical advice. Added sugar limit: 10% of calories. Sodium limit: 2000 mg unless your profile says otherwise. Packaged product data comes from Open Food Facts.</p>
 </main>
@@ -449,13 +449,17 @@ $("cadd").onclick=()=>{
  const name=$("cn").value.trim(),g=+$("cg").value,n=NEW.map(i=>$(i).value);
  if(!name||!(g>0)||n.some((x,i)=>(i<4&&x==="")||+x<0)){$("cerr").textContent="Fill in the name, grams and every box marked *, with no negative values.";return}
  $("cerr").textContent="";
+ let note="";
  if($("keep").checked){
-  const item={name:name.slice(0,80),code:$("code").value.trim().slice(0,20),v:n.map(x=>x===""?null:+x)};
-  shared=shared.filter(p=>p.name.toLowerCase()!=item.name.toLowerCase());shared.push(item);
-  db.from("products").upsert({name_key:item.name.toLowerCase(),data:item}).then(({error})=>{if(error)$("cerr").textContent="Couldn't add it to the shared list (someone else may own that name)."});
+  const item={name,code:$("code").value.trim().slice(0,20),v:n.map(x=>x===""?null:+x)},key=name.toLowerCase();
+  if([...FOODS.map(f=>({name:f[0]})),...products()].some(p=>p.name.toLowerCase()==key||(item.code&&p.code===item.code)))note="This product is already in the food list, so it wasn't added again.";
+  else if(!/^[A-Za-z0-9 &'(),.%+\/-]{3,60}$/.test(name)||!/[A-Za-z]{2}/.test(name)){$("cerr").textContent="For the shared list, use the real product name (3 to 60 English letters and numbers), or untick the save box.";return}
+  else db.from("products").insert({name_key:key,data:item}).then(({error})=>{
+   if(error){alert(error.code=="23505"?"Someone has already submitted a product with this name, so yours was not added to the shared list.":"The product couldn't be added to the shared list.");return}
+   shared.push(item);list();alert("Saved. Others will see this product after the site owner approves it.")});
  }
  addEntry({name,g,u:$("cu").value,t:$("meal").value,v:n.map(x=>x===""?null:x*g/100)});
- ["cn","cg","code",...NEW].forEach(i=>$(i).value="");list();page("dashboard");
+ ["cn","cg","code",...NEW].forEach(i=>$(i).value="");list();page("dashboard");if(note)alert(note);
 };
 $("qf").onsubmit=ev=>{
  ev.preventDefault();
@@ -476,7 +480,7 @@ async function lookup(code){
   const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,nutriments");
   const j=await r.json();
   if($("code").value!==code)return;
-  if(!j.product){msg("Not in Open Food Facts. Type the values from the packet.");return}
+  if(!j.product){msg("Barcode "+code+" isn't in the database yet. Take a photo of the nutrition label (or type the values) and add the product name. It will be saved with this barcode, so next time it is found for everyone.");return}
   useProduct(j.product);
   msg("Barcode "+code+": "+(j.product.product_name||"unnamed product")+". This data is volunteer-entered and can be wrong. Compare with the packet before pressing Add.");
  }catch(e){msg("Couldn't reach Open Food Facts. Type the values instead.")}
@@ -496,24 +500,88 @@ $("byname").onclick=async()=>{
 // The last digit of a barcode checks the others, so most misreads are caught
 const valid=c=>/^(\d{8}|\d{12,14})$/.test(c)&&[...c].reverse().reduce((a,d,i)=>a+d*(i%2?3:1),0)%10===0;
 const reader=id=>new Html5Qrcode(id,{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A],experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false});
-async function shrink(file){
- const img=await createImageBitmap(file),k=Math.min(1,2400/Math.max(img.width,img.height));
+// The label is read inside the browser (Tesseract.js): no key, and the photo is not uploaded
+async function prepare(file){
+ const img=await createImageBitmap(file),k=1200/Math.max(img.width,Math.min(img.height,1600)*0.75);
  const c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
- c.getContext("2d").drawImage(img,0,0,c.width,c.height);
- return c.toDataURL("image/jpeg",0.85).split(",")[1];
+ const w=c.width,h=c.height,x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(img,0,0,w,h);
+ const px=x.getImageData(0,0,w,h),d=px.data,sum=new Float64Array((w+1)*(h+1));
+ for(let y=0;y<h;y++)for(let X=0,row=0;X<w;X++){
+  const i=(y*w+X)*4,g=Math.round(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]);d[i]=d[i+1]=d[i+2]=g;
+  row+=g;sum[(y+1)*(w+1)+X+1]=sum[y*(w+1)+X+1]+row;
+ }
+ x.putImageData(px,0,0);
+ // second copy in pure black and white (each dot compared with its surroundings)
+ const c2=document.createElement("canvas");c2.width=w;c2.height=h;
+ const bw=x.createImageData(w,h);
+ for(let y=0;y<h;y++)for(let X=0;X<w;X++){
+  const a=Math.max(0,X-20),b=Math.min(w,X+21),t=Math.max(0,y-20),u=Math.min(h,y+21);
+  const mean=(sum[u*(w+1)+b]-sum[t*(w+1)+b]-sum[u*(w+1)+a]+sum[t*(w+1)+a])/((b-a)*(u-t)),i=(y*w+X)*4;
+  bw.data[i]=bw.data[i+1]=bw.data[i+2]=d[i]<mean-12?0:255;bw.data[i+3]=255;
+ }
+ c2.getContext("2d").putImageData(bw,0,0);
+ return[c,c2];
+}
+// Nutrient at the start of a line, then the number straight after it (the first column)
+const ROWS=[["ck","(?:energy|calories?)"],["cp","protein"],["cc","(?:total ?)?carbo"],["x0","(?:total ?)?sugar"],["x1","added ?sugar"],["x2","(?:dietary ?|total ?)?fi?b(?:re|er)"],["x3","saturated"],["x4","trans"],["cf","(?:total ?)?fat"],["x5","sodium"]];
+// Reads one pass of text. A number is kept only if nothing unreadable sits before it.
+function readLabel(text){
+ const out={};
+ for(const raw of text.toLowerCase().split("\n")){
+  const line=raw.replace(/[(\[{][^)\]}\d]{0,4}[)\]}]/g," ").replace(/\((?:9|0)\)/g," ").replace(/(\d) ?[,.] ?(?=\d)/g,"$1.").replace(/(^| )o\.(?=\d|o)/g,"$10.").replace(/(\d\.)o/g,"$10").replace(/ oo(?= |$)/g," 0.0");
+  for(const[id,word] of ROWS){
+   const m=line.match(new RegExp("^[^a-z0-9]*(?:[a-z]{1,2}[^a-z0-9]+)?"+word+"[a-z]*"));
+   if(!m||out[id]!==undefined)continue;
+   const n=line.slice(m[0].length).match(/^(?:[^a-z0-9]|kcal|kj|mg |g )*?<?(\d+(?:\.\d+)?)(?![a-z0-9])/);
+   if(!n)continue;
+   let v=+n[1];
+   if(id=="ck"&&/kj/.test(raw)&&!/kcal/.test(raw))v=Math.round(v/4.184);
+   if(v<=(id=="ck"?900:id=="x5"?40000:100))out[id]={v,dot:n[1].includes(".")};
+  }
+ }
+ return out;
+}
+// Combines the passes: most agreement wins, and a number with a decimal point beats one without
+function combine(passes){
+ const out={},decimals=passes.some(p=>Object.values(p).some(r=>r.dot));
+ for(const[id] of ROWS){
+  let got=passes.map(p=>p[id]).filter(Boolean);
+  if(got.some(r=>r.dot))got=got.filter(r=>r.dot);
+  // "59" on a label that prints decimals is probably 5.9 with the point missed: leave it blank
+  else if(decimals&&id!="ck"&&id!="x5")got=got.filter(r=>r.v===0);
+  else if(decimals&&id=="x5")got=got.filter(r=>r.v<1000);
+  const count=v=>got.filter(r=>r.v===v).length;
+  if(got.length)out[id]=got.map(r=>r.v).sort((a,b)=>count(b)-count(a))[0];
+ }
+ // a part can't be bigger than its whole, so a part that is was misread
+ for(const[part,whole] of[["x1","x0"],["x0","cc"],["x3","cf"],["x4","cf"]])if(out[part]>out[whole])delete out[part];
+ return out;
+}
+async function scanText(worker,file){
+ const[gray,bw]=await prepare(file),passes=[];
+ for(const[img,mode] of[[gray,"6"],[gray,"4"],[bw,"4"]]){
+  await worker.setParameters({tessedit_pageseg_mode:mode});
+  passes.push(readLabel((await worker.recognize(img)).data.text));
+ }
+ return combine(passes);
 }
 $("label").onchange=async()=>{
  const f=$("label").files[0];if(!f)return;
  const msg=say;
- await stopScan();["cn",...NEW].forEach(i=>$(i).value="");
- msg("Reading the label...");$("label").disabled=$("cadd").disabled=true;
+ await stopScan();NEW.forEach(i=>$(i).value="");
+ msg("Reading the label... The first time takes longer.");$("label").disabled=$("cadd").disabled=true;
+ let worker=null;
  try{
-  const{data,error}=await db.functions.invoke("read-label",{body:{image:await shrink(f)}});
-  if(error){const d=await error.context?.json?.().catch(()=>null);throw new Error(d?.error||d?.message||error.message)}
-  $("cn").value=data.name||"";
-  NEW.forEach((id,i)=>$(id).value=typeof data.values?.[i]=="number"?data.values[i]:"");
-  msg("Done. Compare with the packet, fill any blanks, enter grams, then press Add."+($("code").value?" It will be saved with barcode "+$("code").value+"; clear that box if this is a different product.":""));
- }catch(e){msg("Couldn't read it: "+e.message)}
+  if(!window.Tesseract)await load("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js");
+  worker=await Tesseract.createWorker("eng");
+  const out=await scanText(worker,f),n=Object.keys(out).length;
+  Object.entries(out).forEach(([id,v])=>$(id).value=v);
+  const sum=4*out.cp+4*out.cc+9*out.cf;
+  const odd=out.ck>0&&Math.abs(sum-out.ck)>Math.max(40,out.ck*0.25);
+  msg(!n?"Couldn't find the values. Take a flat, close, well-lit photo of just the table, or type them.":
+   "Filled "+n+" of 10 boxes. CHECK EVERY NUMBER against the packet (per 100 g or ml), especially decimal points."+(odd?" The calories don't match the protein, carbs and fat, so something is probably wrong.":"")+($("code").value?" It will be saved with barcode "+$("code").value+"; clear that box if this is a different product.":""));
+ }catch(e){msg("The label reader couldn't start. Check your internet, or type the values.")}
+ if(worker)await worker.terminate();
  $("label").disabled=$("cadd").disabled=false;$("label").value="";
 };
 // keyword -> box; the number that follows a keyword (before the next keyword) goes into that box
@@ -543,7 +611,15 @@ $("mic").onclick=async()=>{
  await stopScan();["cn",...NEW].forEach(i=>$(i).value="");$("heard").value="";
  rec=new SR();rec.lang="en-IN";rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{$("heard").value=[...e.results].map(r=>r[0].transcript).join(" ")};
- rec.onerror=e=>say("Microphone problem ("+e.error+"). You can type in the box instead.");
+ rec.onerror=e=>{
+  const tip=" Or click in the box below, use your keyboard's dictation, then press Fill the boxes.";
+  const why={network:"This browser couldn't reach its speech service. Try Safari on a Mac, or Google Chrome, and turn off any VPN.",
+   "not-allowed":"The microphone is blocked. Allow it for this site in your browser settings.",
+   "service-not-allowed":"Voice input is off. On a Mac, turn on Dictation in System Settings, Keyboard.",
+   "audio-capture":"No microphone was found.",
+   "no-speech":"Nothing was heard. Try again, closer to the microphone."}[e.error]||"Voice input didn't work ("+e.error+").";
+  if(e.error!="aborted")say(why+tip);
+ };
  rec.onend=()=>{rec=null;$("mic").textContent="🎤 Speak the values";if($("heard").value)fill()};
  rec.start();$("mic").textContent="⏹ Stop recording";say("Listening...");
 };
