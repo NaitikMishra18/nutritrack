@@ -39,6 +39,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 .drops{margin:8px 0;min-height:24px;letter-spacing:2px}.quote{margin-top:12px;padding:12px;border-left:3px solid #39875c;font-style:italic}
 .post{padding:14px 0;border-bottom:1px solid #8aa89240}.posthead{display:flex;align-items:center;gap:9px}.posthead small{margin-left:auto}.stars{color:#d99a1c;letter-spacing:2px}.msg{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}.post .notice{margin:8px 0 0}
 @media(max-width:850px){aside [data-page]{font-size:10px;min-width:0;padding:7px 2px}}
+.mealhead .mealtap{flex:1;display:flex;align-items:center;gap:10px;margin:0;padding:6px 0;background:none;border:0;color:inherit;text-align:left;font:inherit;cursor:pointer}.mealtap:disabled{opacity:1;cursor:default}.mealtap .chev{width:12px;flex:none}#log .entry>div:last-child{flex-shrink:0;white-space:nowrap}#log .entry>div:last-child button{margin:0;padding:7px 10px;font-size:13px}.mealtap small{display:block}#p-dashboard>.quote{margin:0 0 16px}
 </style></head><body>
 <aside id="nav" hidden><div class="brand">Nutri<b>Track</b></div><button data-page="dashboard"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Dashboard</span></button><button data-page="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add food</span></button><button data-page="history"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span>History</span></button><button data-page="goals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Goals</span></button><button data-page="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Profile</span></button><button data-page="feedback"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button><div class="sidebottom"><button id="logout">Log out</button></div></aside>
 <main class="solo">
@@ -49,7 +50,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <label>Password (at least 6 characters)<input id="pass" type="password" required minlength="6" autocomplete="current-password"></label>
 <p id="aerr" class="err"></p><button class="primary">Log in</button> <button type="button" id="signup">Create account</button></form></div>
 
-<section id="p-dashboard" hidden><div class="cols"><div>
+<section id="p-dashboard" hidden><p class="quote" id="quote"></p><div class="cols"><div>
 <div class="hero"><div><div class="eyebrow" style="color:#c2e9c4">Daily energy</div><div class="big" id="cal">0 kcal</div><p id="caldesc"></p></div><div class="ring" id="ring"><div id="percent">0%</div></div></div>
 <div class="cards" id="cards"></div>
 <div class="panel"><div class="row"><h2>Food log</h2><button class="primary" data-page="add">＋ Add food</button></div><div id="log"></div></div>
@@ -57,7 +58,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <div class="chips" id="sizes"></div>
 <div class="row"><input id="ml" type="number" min="1" max="2000" placeholder="Other amount (ml)" aria-label="Other amount in ml"><button type="button" id="mladd">Add</button><button type="button" id="undo">Undo</button></div>
 <label id="goalrow">Daily goal (ml)<input id="watgoal" type="number" min="500" max="5000" step="100" style="max-width:160px"></label>
-<p class="mute" id="watnote"></p><p class="quote" id="quote"></p></div>
+<p class="mute" id="watnote"></p></div>
 </div><div>
 <div class="panel" id="eatbox" hidden><h2>What can I eat now?</h2><p class="mute" id="eatnote"></p><div class="sug" id="eat"></div></div>
 <div class="panel" id="balbox" hidden><h2>Balance your day</h2><p id="balhead"></p><ul id="baltips"></ul></div>
@@ -266,6 +267,7 @@ function page(p){
  if(p=="feedback")loadFeedback();
  render();scrollTo(0,0);
 }
+const openMeals=new Set();
 function render(){
  if(!user)return;
  $("profileinfo").textContent="Logged in as "+user.email;
@@ -280,10 +282,17 @@ function render(){
  $("log").replaceChildren(...MEALS.flatMap(meal=>{
   const list=entries().filter(e=>(MEALS.includes(e.t)?e.t:"Other")===meal);
   if(meal=="Other"&&!list.length)return[];
-  const head=make("div","","mealhead"),title=make("strong",meal);
-  head.append(title,make("small",list.length?`${Math.round(total(list,0))} kcal · ${Math.round(total(list,1))} g protein`:"Nothing yet"));
+  const head=make("div","","mealhead"),body=make("div"),tap=make("button","","mealtap");tap.type="button";
+  // weight, volume and servings are totalled separately
+  const amount=["g","ml","serving"].map(u=>{const n=list.filter(e=>(e.u||"g")===u).reduce((x,e)=>x+e.g,0);return n?`${+n.toFixed(u=="serving"?1:0)} ${u=="serving"&&n!=1?"servings":u}`:""}).filter(Boolean);
+  const arrow=make("span","","chev"),text=make("span");
+  text.append(make("strong",meal),make("small",list.length?[...amount,Math.round(total(list,0))+" kcal"].join(" · "):"Nothing yet"));
+  tap.append(arrow,text);head.append(tap);
+  const show=()=>{const open=list.length>0&&openMeals.has(meal);body.hidden=!open;arrow.textContent=list.length?open?"▾":"▸":"";tap.setAttribute("aria-expanded",open)};
+  tap.disabled=!list.length;tap.onclick=()=>{openMeals.has(meal)?openMeals.delete(meal):openMeals.add(meal);show()};
   if(meal!="Other"){const plus=button("＋",()=>{$("meal").value=meal;page("add")});plus.setAttribute("aria-label","Add to "+meal);head.append(plus)}
-  return[head,...list.map(entryRow)]}));
+  body.append(...list.map(entryRow));show();
+  return[head,body]}));
  const seen=new Map();
  Object.keys(S.logs).sort().forEach(d=>S.logs[d].forEach(e=>{seen.delete(e.name);seen.set(e.name,e)}));
  const recent=[...seen.values()].reverse().slice(0,8);
