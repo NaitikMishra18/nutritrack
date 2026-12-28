@@ -60,6 +60,8 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <p class="mute" id="watnote"></p><p class="quote" id="quote"></p></div>
 </div><div>
 <div class="panel" id="eatbox" hidden><h2>What can I eat now?</h2><p class="mute" id="eatnote"></p><div class="sug" id="eat"></div></div>
+<div class="panel" id="balbox" hidden><h2>Balance your day</h2><p id="balhead"></p><ul id="baltips"></ul></div>
+<div class="panel" id="cookbox" hidden><h2>What can I make?</h2><p class="mute">Tap what you have. Salt, spices and a little oil are assumed.</p><div class="chips" id="pantry"></div><p class="mute" id="cooknote"></p><div class="sug" id="dishes"></div></div>
 <div class="panel" id="wbox" hidden><h2>Weight</h2><p class="mute" id="wnote"></p><svg id="wline" viewBox="0 0 320 130" role="img" aria-label="Weight over time"></svg>
 <div class="row"><input id="wnew" type="number" step="0.1" placeholder="Today's weight (kg)" aria-label="Today's weight in kg"><button type="button" class="primary" id="wsave">Save</button></div></div>
 <div class="panel"><h2>Last 7 days</h2><p class="mute" id="weeknote"></p><div class="chart" id="week"></div></div>
@@ -87,7 +89,9 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <label>Say or type: "calories 531, protein 7.9, total fat 29..."<textarea id="heard" rows="2"></textarea></label><button type="button" id="fill">Fill the boxes</button>
 <p class="mute">Values are per 100 g or 100 ml. * means required; leave others blank if the packet does not say.</p>
 <label>Product name<input id="cn" maxlength="80"></label><div class="formgrid"><div><label for="ck">Calories (kcal) *</label><input id="ck" type="number" min="0" step="any"></div><div><label for="cp">Protein (g) *</label><input id="cp" type="number" min="0" step="any"></div><div><label for="cc">Total carbohydrate (g) *</label><input id="cc" type="number" min="0" step="any"></div><div><label for="x0">Total sugar (g)</label><input id="x0" type="number" min="0" step="any"></div><div><label for="x1">Added sugar (g)</label><input id="x1" type="number" min="0" step="any"></div><div><label for="x2">Dietary fibre (g)</label><input id="x2" type="number" min="0" step="any"></div><div><label for="cf">Total fat (g) *</label><input id="cf" type="number" min="0" step="any"></div><div><label for="x3">Saturated fat (g)</label><input id="x3" type="number" min="0" step="any"></div><div><label for="x4">Trans fat (g)</label><input id="x4" type="number" min="0" step="any"></div><div><label for="x5">Sodium (mg)</label><input id="x5" type="number" min="0" step="any"></div>
-<div><label>Amount eaten<input id="cg" type="number" min="0" step="any"></label></div><div><label>Unit<select id="cu"><option>g</option><option>ml</option></select></label></div></div>
+<div><label>Amount eaten<input id="cg" type="number" min="0" step="any"></label></div><div><label>Unit<select id="cu"><option>g</option><option>ml</option><option>serving</option></select></label></div></div>
+<div id="sbox" class="formgrid" hidden><div><label>One serving is (see the packet)<input id="cs" type="number" min="0" step="any" placeholder="e.g. 50"></label></div><div><label>g or ml<select id="csu"><option>g</option><option>ml</option></select></label></div></div>
+<p id="ctot" class="mute"></p>
 <label style="display:flex;gap:8px;align-items:center"><input id="keep" type="checkbox" checked style="width:auto">Packaged product sold in shops: save it to the food list</label>
 <p id="cerr" class="err"></p><button class="primary" id="cadd">Add to log</button></div>
 </div><div><div class="panel"><h2>Today so far</h2><p id="sofar"></p></div><div class="panel"><h2>Quick add</h2><div class="chips recent"></div></div></div></div></section>
@@ -293,6 +297,7 @@ let weekOffset=0,openDay=null;
 const SNACKS=[["Curd",150],["Milk (toned)",250],["Boiled egg",100],["Paneer",75],["Soya chunks (dry)",40],["Sprouts (moong)",150],["Dal (cooked)",150],["Rajma (cooked)",150],["Chole (cooked)",150],["Peanuts",30],["Peanut butter",32],["Whey protein powder",32],["Chicken breast (cooked)",120],["Fish (cooked)",100],["Banana",100],["Roti (wheat)",80]];
 function renderExtras(){
  const hide=!ready()||blocked();
+ $("eatbox").hidden=$("cookbox").hidden=hide;renderBalance();if(!hide)renderCook();
  $("eatbox").hidden=hide;$("wbox").hidden=has("eating");
  if(!has("eating"))drawWeight();
  if(hide)return;
@@ -305,6 +310,53 @@ function renderExtras(){
  $("eat").replaceChildren(...(left<50?[]:options.slice(0,4)).map(o=>{const row=make("div","","entry"),info=make("div");
   info.append(make("strong",o.f[0]),make("p",`${o.g} g · ${Math.round(o.v[1])} g protein · ${Math.round(o.v[0])} kcal`));
   row.append(info,button("Add",()=>addEntry({name:o.f[0],g:o.g,t:"Snack",v:o.v})));return row}));
+}
+// [name, ingredients needed, diet (0 veg, 1 egg, 2 non-veg), kcal, protein, carbs, fat] for one serving: rough estimates
+const DISHES=[
+["Dal chawal",["Rice","Dal"],0,400,14,72,6],["Khichdi",["Rice","Dal"],0,350,12,60,7],["Dal with roti",["Atta","Dal"],0,370,15,58,8],
+["Curd rice",["Rice","Curd"],0,320,9,55,7],["Vegetable pulao",["Rice","Vegetables"],0,350,7,62,8],["Lemon peanut rice",["Rice","Peanuts"],0,420,10,62,15],
+["Jeera rice with rajma",["Rice","Rajma"],0,430,15,76,6],["Chole with rice",["Rice","Chickpeas"],0,450,15,76,9],["Chole with roti",["Atta","Chickpeas"],0,420,16,62,11],
+["Roti sabzi",["Atta","Vegetables"],0,300,8,48,9],["Aloo paratha",["Atta","Potato"],0,330,7,50,11],["Paneer paratha",["Atta","Paneer"],0,390,15,42,18],
+["Paneer bhurji",["Paneer","Onion","Tomato"],0,280,16,8,21],["Paneer sandwich",["Bread","Paneer"],0,340,17,32,16],["Vegetable sandwich",["Bread","Vegetables"],0,230,7,38,6],
+["Soya chunk curry",["Soya chunks","Onion","Tomato"],0,230,22,17,8],["Soya pulao",["Rice","Soya chunks"],0,420,23,66,7],
+["Vegetable poha",["Poha","Onion"],0,270,6,46,7],["Peanut poha",["Poha","Peanuts"],0,340,9,46,13],
+["Masala oats",["Oats","Vegetables"],0,240,9,36,7],["Banana oat bowl",["Oats","Milk","Banana"],0,370,14,60,8],["Peanut butter banana toast",["Bread","Peanut butter","Banana"],0,400,13,54,16],
+["Banana milkshake",["Milk","Banana"],0,250,9,40,6],["Fruit curd bowl",["Curd","Banana"],0,200,7,31,5],["Sprout salad",["Sprouts","Onion","Tomato"],0,150,11,26,1],
+["Besan chilla",["Besan","Onion"],0,250,11,30,9],["Vegetable upma",["Suji","Onion"],0,280,7,44,8],["Raita",["Curd","Onion"],0,110,6,9,5],
+["Masala omelette",["Eggs","Onion"],1,220,13,4,16],["Egg bhurji with roti",["Eggs","Atta","Onion"],1,400,20,38,19],["Egg fried rice",["Eggs","Rice"],1,420,16,58,13],["Egg sandwich",["Eggs","Bread"],1,310,16,30,14],["French toast",["Eggs","Bread","Milk"],1,330,15,34,15],
+["Chicken curry with rice",["Chicken","Rice","Onion"],2,520,32,58,16],["Chicken pulao",["Chicken","Rice"],2,500,30,60,14],["Chicken sandwich",["Chicken","Bread"],2,330,27,30,10],["Chicken salad",["Chicken","Vegetables"],2,230,28,8,9]];
+let have=new Set();try{have=new Set(JSON.parse(localStorage.getItem("pantry")||"[]"))}catch(e){}
+function renderCook(){
+ const diet=+S.p.diet,t=targets(S.p),left=t.Calories-total(entries(),0),mine=DISHES.filter(d=>d[2]<=diet);
+ $("pantry").replaceChildren(...[...new Set(mine.flatMap(d=>d[1]))].sort().map(n=>{
+  const b=button((have.has(n)?"✓ ":"")+n,()=>{have.has(n)?have.delete(n):have.add(n);try{localStorage.setItem("pantry",JSON.stringify([...have]))}catch(e){}renderCook()});
+  b.className=have.has(n)?"primary":"";b.setAttribute("aria-pressed",have.has(n));return b}));
+ const can=mine.filter(d=>d[1].every(i=>have.has(i)));
+ // what still fits today comes first, the most protein for its calories on top
+ can.sort((a,b)=>(a[3]>left)-(b[3]>left)||b[4]/b[3]-a[4]/a[3]);
+ $("cooknote").textContent=!have.size?"":!can.length?"No match yet. Tap one or two more ingredients.":(left>0?Math.round(left)+" kcal left today. ":"You've reached today's calories, so keep it small. ")+"Numbers are rough, for one serving."+(has("allergy")||has("diabetes")||has("heart")||has("bp")?" Check these suit your health needs.":"");
+ $("dishes").replaceChildren(...can.slice(0,6).map(d=>{const[name,,,k,pr,c,f]=d,row=make("div","","entry"),info=make("div");
+  info.append(make("strong",name),make("p",`about ${k} kcal · ${pr} g protein${k>left&&left>0?" · more than you have left":""}`));
+  row.append(info,button("Add",()=>addEntry({name:name+" (estimate)",g:1,u:"serving",t:$("meal").value,v:[k,pr,c,f,null,null,null,null,null,null]})));return row}));
+}
+// Gentle advice after going over. No "you must burn it off", and nothing where that could do harm.
+function renderBalance(){
+ const box=$("balbox");box.hidden=true;
+ if(!ready()||blocked()||["gain","muscle","athlete"].includes(S.p.goal)||S.p.w<18.5*(S.p.h/100)**2)return;
+ const t=targets(S.p),over=(i,goal)=>total(entries(),i)-goal;
+ const kcal=over(0,t.Calories),carb=over(2,t.Carbs),fat=over(3,t.Fat),sugar=over(5,t.Sugar),tips=[];
+ if(kcal<100&&carb<20&&fat<10&&sugar<10)return;
+ if(carb>=20)tips.push(`Carbs are ${Math.round(carb)} g over. Next meal, take more dal, paneer, curd or vegetables, and less rice, roti or sweets.`);
+ if(fat>=10)tips.push(`Fat is ${Math.round(fat)} g over. Skip fried food and extra ghee or butter for the rest of the day.`);
+ if(sugar>=10)tips.push(`Added sugar is ${Math.round(sugar)} g over. Choose water instead of sweet drinks today.`);
+ if(kcal>=100&&!has("heart")){
+  // minutes = extra kcal / (kcal burned per minute at your weight)
+  const mins=met=>Math.round(kcal/(met*3.5*S.p.w/200)/5)*5,walk=mins(4.3),jog=mins(7);
+  tips.push(walk<=40?`If you feel like moving: about ${walk} minutes of brisk walking or ${jog} minutes of easy jogging uses roughly this much. It's optional.`:"A relaxed 30-minute walk is a nice idea, but don't try to burn it all off.");
+ }
+ tips.push("Eat your normal meals tomorrow. Don't skip food to make up for today.");
+ $("balhead").textContent=(kcal>=100?`You're about ${Math.round(kcal)} kcal over today. `:"")+"One day like this is fine.";
+ $("baltips").replaceChildren(...tips.map(x=>make("li",x)));box.hidden=false;
 }
 const MEALS=["Breakfast","Lunch","Snack","Dinner","Drink","Other"];
 // Shown one per day, in order, so none repeats until all have been shown
@@ -416,15 +468,15 @@ function products(){
 let choices=[];
 function list(){
  const q=$("search").value.trim().toLowerCase(),d=S.p?+S.p.diet:2,was=choices[$("food").value]?.name;
- choices=[...FOODS.filter(f=>f[5]<=d).map(f=>({name:f[0],v:[f[1],f[2],f[3],f[4],...X[f[0]]],serv:f[6],sg:f[7]})),...products()]
+ choices=[...FOODS.filter(f=>f[5]<=d).map(f=>({name:f[0],v:[f[1],f[2],f[3],f[4],...X[f[0]]],serv:f[6],sg:f[7],builtin:true})),...products().map(f=>f.sg>0?{...f,serv:"serving"}:{...f,serv:null})]
   .filter(f=>f.name.toLowerCase().includes(q)||(q&&f.code===q));
- $("food").replaceChildren(...choices.map((f,i)=>new Option(f.serv?f.name:f.name+" (added)",i)));
+ $("food").replaceChildren(...choices.map((f,i)=>new Option(f.builtin?f.name:f.name+" (added)",i)));
  const i=choices.findIndex(f=>f.name==was);if(i>=0)$("food").value=i;
  units();
 }
 function units(){
  const f=choices[$("food").value];
- $("unit").replaceChildren(...(f?[...(f.serv?[new Option(f.serv+" ("+f.sg+" g)",f.sg)]:[]),new Option("grams",1)]:[]));
+ $("unit").replaceChildren(...(f?[...(f.serv?[new Option(f.serv+" ("+f.sg+" "+(f.su||"g")+")",f.sg)]:[]),new Option(f.su=="ml"?"ml":"grams",1)]:[]));
  if(f&&!f.serv&&$("qty").value<10)$("qty").value=100;
  if(f&&f.serv&&$("qty").value>=50)$("qty").value=1;
  preview();
@@ -436,7 +488,7 @@ async function catalogue(){
 function current(){
  const f=choices[$("food").value];if(!f)return null;
  const g=$("qty").value*$("unit").value;
- return g>0?{name:f.name,g,v:f.v.map(x=>x==null?null:x*g/100)}:null;
+ return g>0?{name:f.name,g,u:f.su||"g",v:f.v.map(x=>x==null?null:x*g/100)}:null;
 }
 function preview(){
  const e=current();
@@ -446,21 +498,32 @@ $("search").oninput=list;$("food").onchange=units;$("qty").oninput=preview;
 $("unit").onchange=()=>{$("qty").value=$("unit").value==1?100:1;preview()};
 $("add").onclick=()=>{const e=current();if(e){addEntry({...e,t:$("meal").value});page("dashboard")}};
 $("cadd").onclick=()=>{
- const name=$("cn").value.trim(),g=+$("cg").value,n=NEW.map(i=>$(i).value);
+ const name=$("cn").value.trim(),sg=+$("cs").value,g=eaten(),u=measure(),n=NEW.map(i=>$(i).value);
+ if($("cu").value=="serving"&&!(sg>0)){$("cerr").textContent="Enter how much one serving is, or choose g or ml.";return}
  if(!name||!(g>0)||n.some((x,i)=>(i<4&&x==="")||+x<0)){$("cerr").textContent="Fill in the name, grams and every box marked *, with no negative values.";return}
  $("cerr").textContent="";
  let note="";
  if($("keep").checked){
   const item={name,code:$("code").value.trim().slice(0,20),v:n.map(x=>x===""?null:+x)},key=name.toLowerCase();
+  if(sg>0){item.sg=sg;item.su=u}
   if([...FOODS.map(f=>({name:f[0]})),...products()].some(p=>p.name.toLowerCase()==key||(item.code&&p.code===item.code)))note="This product is already in the food list, so it wasn't added again.";
   else if(!/^[A-Za-z0-9 &'(),.%+\/-]{3,60}$/.test(name)||!/[A-Za-z]{2}/.test(name)){$("cerr").textContent="For the shared list, use the real product name (3 to 60 English letters and numbers), or untick the save box.";return}
   else db.from("products").insert({name_key:key,data:item}).then(({error})=>{
    if(error){alert(error.code=="23505"?"Someone has already submitted a product with this name, so yours was not added to the shared list.":"The product couldn't be added to the shared list.");return}
    shared.push(item);list();alert("Saved. Others will see this product after the site owner approves it.")});
  }
- addEntry({name,g,u:$("cu").value,t:$("meal").value,v:n.map(x=>x===""?null:x*g/100)});
- ["cn","cg","code",...NEW].forEach(i=>$(i).value="");list();page("dashboard");if(note)alert(note);
+ addEntry({name,g,u,t:$("meal").value,v:n.map(x=>x===""?null:x*g/100)});
+ ["cn","cg","cs","code",...NEW].forEach(i=>$(i).value="");$("cu").value="g";total_();list();page("dashboard");if(note)alert(note);
 };
+// grams or ml actually eaten, from either a weight or a number of servings
+const measure=()=>$("cu").value=="serving"?$("csu").value:$("cu").value;
+function eaten(){return $("cu").value=="serving"?+$("cg").value*+$("cs").value:+$("cg").value}
+function setMeasure(u){$("csu").value=u=="ml"?"ml":"g";if($("cu").value!="serving")$("cu").value=$("csu").value;total_()}
+function total_(){
+ const serving=$("cu").value=="serving";$("sbox").hidden=!serving;
+ $("ctot").textContent=serving&&eaten()>0?"You ate "+Math.round(eaten()*10)/10+" "+measure()+".":"";
+}
+["cg","cs","cu","csu"].forEach(i=>$(i).addEventListener("input",total_));
 $("qf").onsubmit=ev=>{
  ev.preventDefault();
  const p={v:2,med:[...document.querySelectorAll('[name=med]:checked')].map(c=>c.value)};
@@ -473,18 +536,19 @@ function useProduct(p){
  const kcal=g("energy-kcal")!==""?g("energy-kcal"):g("energy")!==""?Math.round(g("energy")/4.184):"";
  const na=g("sodium")===""?"":Math.round(g("sodium")*1000);
  $("cn").value=p.product_name||"";
+ $("cs").value=+p.serving_quantity>0?+p.serving_quantity:"";setMeasure(p.serving_quantity_unit);
  [kcal,g("proteins"),g("carbohydrates"),g("fat"),g("sugars"),g("added-sugars"),g("fiber"),g("saturated-fat"),g("trans-fat"),na].forEach((v,i)=>$(NEW[i]).value=v);
 }
 async function lookup(code){
  const msg=say;
  if(!/^\d{8,14}$/.test(code)){msg("A barcode is 8 to 14 digits.");return}
  showTab("manual");
- $("code").value=code;["cn",...NEW].forEach(i=>$(i).value="");
+ $("code").value=code;["cn","cs",...NEW].forEach(i=>$(i).value="");
  const known=products().find(p=>p.code===code);
- if(known){$("cn").value=known.name;known.v.forEach((v,i)=>$(NEW[i]).value=v??"");msg("Found in your food list. Enter the grams and press Add.");return}
+ if(known){$("cn").value=known.name;$("cs").value=known.sg||"";setMeasure(known.su);known.v.forEach((v,i)=>$(NEW[i]).value=v??"");total_();msg("Found in your food list. Enter the amount and press Add.");return}
  msg("Looking it up...");
  try{
-  const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,nutriments");
+  const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,nutriments,serving_quantity,serving_quantity_unit");
   const j=await r.json();
   if($("code").value!==code)return;
   if(!j.product){msg("Barcode "+code+" isn't in the database yet. Take a photo of the nutrition label (or type the values) and add the product name. It will be saved with this barcode, so next time it is found for everyone.");return}
@@ -496,7 +560,7 @@ $("byname").onclick=async()=>{
  const q=$("pq").value.trim();if(!q)return;
  const box=$("results");box.replaceChildren(make("p","Searching..."));$("byname").disabled=true;
  try{
-  const r=await fetch("https://world.openfoodfacts.org/cgi/search.pl?search_terms="+encodeURIComponent(q)+"&search_simple=1&action=process&json=1&page_size=10&fields=product_name,code,nutriments");
+  const r=await fetch("https://world.openfoodfacts.org/cgi/search.pl?search_terms="+encodeURIComponent(q)+"&search_simple=1&action=process&json=1&page_size=10&fields=product_name,code,nutriments,serving_quantity,serving_quantity_unit");
   const found=((await r.json()).products||[]).filter(p=>p.product_name);
   box.replaceChildren(...found.map(p=>{const row=make("div","","entry");
    row.append(make("span",p.product_name),button("Select",()=>{useProduct(p);$("code").value=p.code||"";showTab("manual");say("Compare these values with the packet, then enter the amount.");$("cn").scrollIntoView({behavior:"smooth",block:"center"})}));return row}));
@@ -565,17 +629,20 @@ function combine(passes){
  return out;
 }
 async function scanText(worker,file){
- const[gray,bw]=await prepare(file),passes=[];
+ const[gray,bw]=await prepare(file),passes=[],texts=[];
  for(const[img,mode] of[[gray,"6"],[gray,"4"],[bw,"4"]]){
   await worker.setParameters({tessedit_pageseg_mode:mode});
-  passes.push(readLabel((await worker.recognize(img)).data.text));
+  const{text}=(await worker.recognize(img)).data;texts.push(text);passes.push(readLabel(text));
  }
- return combine(passes);
+ const out=combine(passes);
+ const size=texts.join("\n").match(/serving size\D{0,4}(\d+(?:\.\d+)?) ?(ml|g)\b/i);
+ if(size){$("cs").value=+size[1];setMeasure(size[2].toLowerCase())}
+ return out;
 }
 $("label").onchange=async()=>{
  const f=$("label").files[0];if(!f)return;
  const msg=say;
- await stopScan();NEW.forEach(i=>$(i).value="");
+ await stopScan();["cs",...NEW].forEach(i=>$(i).value="");
  msg("Reading the label... The first time takes longer.");$("label").disabled=$("cadd").disabled=true;
  let worker=null;
  try{
@@ -615,7 +682,7 @@ let rec=null;
 if(!SR)$("mic").hidden=true;
 $("mic").onclick=async()=>{
  if(rec){rec.stop();return}
- await stopScan();["cn",...NEW].forEach(i=>$(i).value="");$("heard").value="";
+ await stopScan();["cn","cs",...NEW].forEach(i=>$(i).value="");$("heard").value="";
  rec=new SR();rec.lang="en-IN";rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{$("heard").value=[...e.results].map(r=>r[0].transcript).join(" ")};
  rec.onerror=e=>{
