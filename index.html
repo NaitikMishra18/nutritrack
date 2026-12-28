@@ -89,7 +89,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <label>Say or type: "calories 531, protein 7.9, total fat 29..."<textarea id="heard" rows="2"></textarea></label><button type="button" id="fill">Fill the boxes</button>
 <p class="mute">Values are per 100 g or 100 ml. * means required; leave others blank if the packet does not say.</p>
 <label>Product name<input id="cn" maxlength="80"></label><div class="formgrid"><div><label for="ck">Calories (kcal) *</label><input id="ck" type="number" min="0" step="any"></div><div><label for="cp">Protein (g) *</label><input id="cp" type="number" min="0" step="any"></div><div><label for="cc">Total carbohydrate (g) *</label><input id="cc" type="number" min="0" step="any"></div><div><label for="x0">Total sugar (g)</label><input id="x0" type="number" min="0" step="any"></div><div><label for="x1">Added sugar (g)</label><input id="x1" type="number" min="0" step="any"></div><div><label for="x2">Dietary fibre (g)</label><input id="x2" type="number" min="0" step="any"></div><div><label for="cf">Total fat (g) *</label><input id="cf" type="number" min="0" step="any"></div><div><label for="x3">Saturated fat (g)</label><input id="x3" type="number" min="0" step="any"></div><div><label for="x4">Trans fat (g)</label><input id="x4" type="number" min="0" step="any"></div><div><label for="x5">Sodium (mg)</label><input id="x5" type="number" min="0" step="any"></div>
-<div><label>Amount eaten<input id="cg" type="number" min="0" step="any"></label></div><div><label>Unit<select id="cu"><option>g</option><option>ml</option></select></label></div></div>
+<div><label><span id="cgl">Amount eaten</span><input id="cg" type="number" min="0" step="any"></label></div><div><label>Unit<select id="cu"><option>g</option><option>ml</option><option>serving</option></select></label></div></div>
 <p id="unote" class="mute"></p>
 <label style="display:flex;gap:8px;align-items:center"><input id="keep" type="checkbox" checked style="width:auto">Packaged product sold in shops: save it to the food list</label>
 <p id="cerr" class="err"></p><button class="primary" id="cadd">Add to log</button></div>
@@ -147,6 +147,27 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <script>
 // name, kcal, protein, carbs, fat (per 100 g), diet level, serving name, serving grams
 const FOODS=[
+ ["Vada pav", 230, 5, 30, 10, 0, "serving", 150],
+ ["Chole bhature", 250, 7, 30, 11, 0, "serving", 350],
+ ["Veg momos (plate)", 150, 5, 25, 3, 0, "serving", 200],
+ ["Chicken momos (plate)", 190, 11, 22, 6, 2, "serving", 200],
+ ["Veg biryani", 160, 4, 25, 5, 0, "serving", 350],
+ ["Chicken biryani", 180, 9, 22, 6, 2, "serving", 350],
+ ["Veg fried rice", 165, 3.5, 27, 5, 0, "serving", 300],
+ ["Veg chowmein", 170, 4, 26, 6, 0, "serving", 300],
+ ["Veg burger", 250, 7, 34, 10, 0, "serving", 180],
+ ["Chicken burger", 260, 13, 28, 11, 2, "serving", 180],
+ ["Pizza slice", 265, 11, 32, 10, 0, "serving", 100],
+ ["Paneer roll", 260, 9, 28, 12, 0, "serving", 200],
+ ["Egg roll", 240, 9, 27, 11, 1, "serving", 180],
+ ["Chicken roll", 240, 13, 24, 10, 2, "serving", 200],
+ ["Masala dosa", 175, 4, 27, 6, 0, "serving", 250],
+ ["Pav bhaji", 150, 3.5, 20, 6, 0, "serving", 350],
+ ["Veg thali", 140, 4.5, 21, 4.5, 0, "serving", 600],
+ ["French fries", 310, 3.5, 41, 15, 0, "serving", 110],
+ ["Pani puri (6 pieces)", 200, 4, 32, 6, 0, "serving", 130],
+ ["Gulab jamun (1 piece)", 330, 5, 50, 12, 0, "serving", 50],
+ ["Jalebi", 380, 3, 66, 12, 0, "serving", 50],
 ["Roti (wheat)",260,9,50,3,0,"piece",40],["Cooked rice",130,2.7,28,0.3,0,"katori",150],
 ["Dal (cooked)",105,6,14,2.5,0,"katori",150],["Rajma (cooked)",125,7,18,3,0,"katori",150],
 ["Chole (cooked)",150,7,20,5,0,"katori",150],["Paneer",290,18,4,22,0,"piece",25],
@@ -168,7 +189,8 @@ const FOODS=[
 ["Chicken curry",150,14,4,9,2,"katori",150],
 ["Boiled egg",155,13,1.1,11,1,"piece",50],["Chicken breast (cooked)",165,31,0,3.6,2,"piece",120],
 ["Fish (cooked)",140,22,0,5,2,"piece",100]];
-const X={"Roti (wheat)":[1,0,7,0.7,0,200],"Cooked rice":[0.1,0,0.4,0.1,0,2],"Dal (cooked)":[1,0,4,0.5,0,250],"Rajma (cooked)":[1,0,6,0.4,0,250],"Chole (cooked)":[2,0,6,0.6,0,300],"Paneer":[2.5,0,0,14,0,20],"Curd":[4,0,0,2,0.1,45],"Milk (toned)":[5,0,0,2,0.1,45],"Banana":[12,0,2.6,0.1,0,1],"Apple":[10,0,2.4,0,0,1],"Oats (dry)":[1,0,10,1.2,0,5],"Peanuts":[4,0,8.5,7,0,18],"Soya chunks (dry)":[7,0,13,0.1,0,10],"Poha (cooked)":[1,0.5,1.5,0.7,0,250],"Idli":[0.5,0,1.5,0.1,0,250],"Ghee":[0,0,0,62,4,2],"Peanut butter":[8,4,6,10,0,350],"Brown bread":[4,3,6,0.7,0,450],"White bread":[5,4,2.7,0.8,0,480],"Paratha (plain)":[1.5,0,6,5,0.2,300],"Dosa (plain)":[0.5,0,1.5,0.8,0,300],"Upma (cooked)":[1,0,1.5,1,0,300],"Khichdi":[0.5,0,2,1,0,250],"Mixed veg sabzi":[3,0,3,0.8,0,300],"Aloo sabzi":[1.5,0,2,0.8,0,300],"Sprouts (moong)":[4,0,1.8,0,0,6],"Potato (boiled)":[0.9,0,1.8,0,0,4],"Almonds":[4,0,12.5,3.8,0,1],"Chia seeds":[0,0,34,3.3,0.1,16],"Pumpkin seeds":[1.4,0,6,9,0,7],"Whey protein powder":[5,0,0,3,0,200],"Sugar":[100,100,0,0,0,1],"Tea with milk and sugar":[7,5.5,0,1,0,20],"Samosa":[2,0,3,5,0.5,400],"Maggi noodles (dry)":[2,1,3,7,0.1,1100],"Omelette":[0.7,0,0,3.3,0,300],"Chicken curry":[2,0,1,2.5,0,350],"Boiled egg":[1.1,0,0,3.3,0,124],"Chicken breast (cooked)":[0,0,0,1,0,75],"Fish (cooked)":[0,0,0,1.2,0,60]};
+const OUTSIDE=new Set(["Vada pav","Chole bhature","Veg momos (plate)","Chicken momos (plate)","Veg biryani","Chicken biryani","Veg fried rice","Veg chowmein","Veg burger","Chicken burger","Pizza slice","Paneer roll","Egg roll","Chicken roll","Masala dosa","Pav bhaji","Veg thali","French fries","Pani puri (6 pieces)","Gulab jamun (1 piece)","Jalebi"]);
+const X={"Vada pav":[null,null,null,null,null,null],"Chole bhature":[null,null,null,null,null,null],"Veg momos (plate)":[null,null,null,null,null,null],"Chicken momos (plate)":[null,null,null,null,null,null],"Veg biryani":[null,null,null,null,null,null],"Chicken biryani":[null,null,null,null,null,null],"Veg fried rice":[null,null,null,null,null,null],"Veg chowmein":[null,null,null,null,null,null],"Veg burger":[null,null,null,null,null,null],"Chicken burger":[null,null,null,null,null,null],"Pizza slice":[null,null,null,null,null,null],"Paneer roll":[null,null,null,null,null,null],"Egg roll":[null,null,null,null,null,null],"Chicken roll":[null,null,null,null,null,null],"Masala dosa":[null,null,null,null,null,null],"Pav bhaji":[null,null,null,null,null,null],"Veg thali":[null,null,null,null,null,null],"French fries":[null,null,null,null,null,null],"Pani puri (6 pieces)":[null,null,null,null,null,null],"Gulab jamun (1 piece)":[null,null,null,null,null,null],"Jalebi":[null,null,null,null,null,null],"Roti (wheat)":[1,0,7,0.7,0,200],"Cooked rice":[0.1,0,0.4,0.1,0,2],"Dal (cooked)":[1,0,4,0.5,0,250],"Rajma (cooked)":[1,0,6,0.4,0,250],"Chole (cooked)":[2,0,6,0.6,0,300],"Paneer":[2.5,0,0,14,0,20],"Curd":[4,0,0,2,0.1,45],"Milk (toned)":[5,0,0,2,0.1,45],"Banana":[12,0,2.6,0.1,0,1],"Apple":[10,0,2.4,0,0,1],"Oats (dry)":[1,0,10,1.2,0,5],"Peanuts":[4,0,8.5,7,0,18],"Soya chunks (dry)":[7,0,13,0.1,0,10],"Poha (cooked)":[1,0.5,1.5,0.7,0,250],"Idli":[0.5,0,1.5,0.1,0,250],"Ghee":[0,0,0,62,4,2],"Peanut butter":[8,4,6,10,0,350],"Brown bread":[4,3,6,0.7,0,450],"White bread":[5,4,2.7,0.8,0,480],"Paratha (plain)":[1.5,0,6,5,0.2,300],"Dosa (plain)":[0.5,0,1.5,0.8,0,300],"Upma (cooked)":[1,0,1.5,1,0,300],"Khichdi":[0.5,0,2,1,0,250],"Mixed veg sabzi":[3,0,3,0.8,0,300],"Aloo sabzi":[1.5,0,2,0.8,0,300],"Sprouts (moong)":[4,0,1.8,0,0,6],"Potato (boiled)":[0.9,0,1.8,0,0,4],"Almonds":[4,0,12.5,3.8,0,1],"Chia seeds":[0,0,34,3.3,0.1,16],"Pumpkin seeds":[1.4,0,6,9,0,7],"Whey protein powder":[5,0,0,3,0,200],"Sugar":[100,100,0,0,0,1],"Tea with milk and sugar":[7,5.5,0,1,0,20],"Samosa":[2,0,3,5,0.5,400],"Maggi noodles (dry)":[2,1,3,7,0.1,1100],"Omelette":[0.7,0,0,3.3,0,300],"Chicken curry":[2,0,1,2.5,0,350],"Boiled egg":[1.1,0,0,3.3,0,124],"Chicken breast (cooked)":[0,0,0,1,0,75],"Fish (cooked)":[0,0,0,1.2,0,60]};
 const EXTRA=[["Total sugar","g"],["Added sugar","g"],["Dietary fibre","g"],["Saturated fat","g"],["Trans fat","g"],["Sodium","mg"]];
 const NEW=["ck","cp","cc","cf","x0","x1","x2","x3","x4","x5"];
 const $=id=>document.getElementById(id);
@@ -513,7 +535,8 @@ async function catalogue(){
 function current(){
  const f=choices[$("food").value];if(!f)return null;
  const g=$("qty").value*$("unit").value;
- return g>0?{name:f.name,g,u:f.su||"g",v:f.v.map(x=>x==null?null:x*g/100)}:null;
+ const byServe=OUTSIDE.has(f.name)&&+$("unit").value==f.sg;
+ return g>0?{name:f.name,g:byServe?+$("qty").value:g,u:byServe?"serving":f.su||"g",v:f.v.map(x=>x==null?null:x*g/100)}:null;
 }
 function preview(){
  const e=current();
@@ -523,8 +546,8 @@ $("search").oninput=list;$("food").onchange=units;$("qty").oninput=preview;
 $("unit").onchange=()=>{$("qty").value=$("unit").value==1?100:1;preview()};
 $("add").onclick=()=>{const e=current();if(e){addEntry({...e,t:$("meal").value});page("dashboard")}};
 $("cadd").onclick=()=>{
- const name=$("cn").value.trim(),g=+$("cg").value,u=kindOf(name)||$("cu").value,n=NEW.map(i=>$(i).value);
- if(!name||!(g>0)||n.some((x,i)=>(i<4&&x==="")||+x<0)){$("cerr").textContent="Fill in the name, grams and every box marked *, with no negative values.";return}
+ const name=$("cn").value.trim(),serve=$("cu").value=="serving",g=+$("cg").value,u=serve?"serving":kindOf(name)||$("cu").value,n=NEW.map(i=>$(i).value);
+ if(!name||!(g>0)||n.some((x,i)=>(x===""&&i<(serve?1:4))||+x<0)){$("cerr").textContent=serve?"Fill in the name, number of servings and calories, with no negative values.":"Fill in the name, amount and every box marked *, with no negative values.";return}
  $("cerr").textContent="";
  let note="";
  if($("keep").checked){
@@ -536,8 +559,8 @@ $("cadd").onclick=()=>{
    if(error){alert(error.code=="23505"?"Someone has already submitted a product with this name, so yours was not added to the shared list.":"The product couldn't be added to the shared list.");return}
    shared.push(item);list();alert("Saved. Others will see this product after the site owner approves it.")});
  }
- addEntry({name,g,u,t:$("meal").value,v:n.map(x=>x===""?null:x*g/100)});
- ["cn","cg","code",...NEW].forEach(i=>$(i).value="");$("cu").value="g";fixUnit();list();page("dashboard");if(note)alert(note);
+ addEntry({name,g,u,t:$("meal").value,v:n.map(x=>x===""?null:x*g/(serve?1:100))});
+ ["cn","cg","code",...NEW].forEach(i=>$(i).value="");$("cu").value="g";$("keep").checked=true;fixUnit();list();page("dashboard");if(note)alert(note);
 };
 // Is it a drink or a food? Decided from words in the name. "" means we can't tell.
 const SOLID=/\b(powder|mix|premix|biscuits?|cookies?|bars?|dairy milk|milk ?chocolate|milkmaid|condensed|cand(y|ies)|cakes?|chips|wafers?)\b/i;
@@ -545,12 +568,16 @@ const DRINK=/\b(coca[- ]?cola|coke|cola|pepsi|sprite|fanta|thums ?up|limca|mirin
 const FOOD=/\b(chocolate|oats|muesli|granola|cereal|flakes|rice|atta|flour|dal|paneer|cheese|butter|ghee|curd|bread|roti|noodles|maggi|pasta|namkeen|bhujia|sev|nuts?|almonds|peanuts|seeds|sauce|ketchup|jam|honey|sugar|salt|protein|soya|poha|samosa|idli|dosa|paratha)\b/i;
 const kindOf=n=>SOLID.test(n)?"g":DRINK.test(n)?"ml":FOOD.test(n)?"g":"";
 function fixUnit(){
- const k=kindOf($("cn").value);
- if(k)$("cu").value=k;
- $("cu").disabled=!!k;
- $("unote").textContent=k=="ml"?"This looks like a drink, so it is measured in ml.":k=="g"?"This looks like a food, so it is measured in grams.":"";
+ const k=kindOf($("cn").value),serve=$("cu").value=="serving";
+ // a drink can't be in grams and a food can't be in ml; "serving" always stays possible
+ for(const o of $("cu").options)o.disabled=!!k&&o.value!="serving"&&o.value!=k;
+ if(k&&!serve)$("cu").value=k;
+ $("cgl").textContent=serve?"Number of servings":"Amount eaten";
+ $("keep").disabled=serve;if(serve)$("keep").checked=false;
+ $("unote").textContent=serve?"Type the numbers in the boxes for ONE serving (a best guess is fine). Only calories are needed. Serving entries are not added to the shared list.":k=="ml"?"This looks like a drink, so use ml or serving.":k=="g"?"This looks like a food, so use grams or serving.":"";
 }
 $("cn").addEventListener("input",fixUnit);
+$("cu").addEventListener("change",()=>{if($("cu").value!="serving")$("keep").checked=true;fixUnit()});
 $("qf").onsubmit=ev=>{
  ev.preventDefault();
  const p={v:2,med:[...document.querySelectorAll('[name=med]:checked')].map(c=>c.value)};
@@ -563,14 +590,14 @@ function useProduct(p){
  const kcal=g("energy-kcal")!==""?g("energy-kcal"):g("energy")!==""?Math.round(g("energy")/4.184):"";
  const na=g("sodium")===""?"":Math.round(g("sodium")*1000);
  $("cn").value=p.product_name||"";
- fixUnit();
+ if($("cu").value=="serving")$("cu").value="g";fixUnit();
  [kcal,g("proteins"),g("carbohydrates"),g("fat"),g("sugars"),g("added-sugars"),g("fiber"),g("saturated-fat"),g("trans-fat"),na].forEach((v,i)=>$(NEW[i]).value=v);
 }
 async function lookup(code){
  const msg=say;
  if(!/^\d{8,14}$/.test(code)){msg("A barcode is 8 to 14 digits.");return}
  showTab("manual");
- $("code").value=code;["cn",...NEW].forEach(i=>$(i).value="");fixUnit();
+ $("code").value=code;["cn",...NEW].forEach(i=>$(i).value="");$("cu").value="g";fixUnit();
  const known=products().find(p=>p.code===code);
  if(known){$("cn").value=known.name;$("cu").value=known.su||"g";fixUnit();known.v.forEach((v,i)=>$(NEW[i]).value=v??"");msg("Found in your food list. Enter the amount and press Add.");return}
  msg("Looking it up...");
@@ -667,7 +694,7 @@ async function scanText(worker,file){
 $("label").onchange=async()=>{
  const f=$("label").files[0];if(!f)return;
  const msg=say;
- await stopScan();NEW.forEach(i=>$(i).value="");
+ await stopScan();NEW.forEach(i=>$(i).value="");if($("cu").value=="serving"){$("cu").value="g";fixUnit()}
  msg("Reading the label... The first time takes longer.");$("label").disabled=$("cadd").disabled=true;
  let worker=null;
  try{
