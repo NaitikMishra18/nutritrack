@@ -41,7 +41,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 @media(max-width:850px){aside [data-page]{font-size:10px;min-width:0;padding:7px 2px}}
 .mealhead .mealtap{flex:1;display:flex;align-items:center;gap:10px;margin:0;padding:6px 0;background:none;border:0;color:inherit;text-align:left;font:inherit;cursor:pointer}.mealtap:disabled{opacity:1;cursor:default}.mealtap .chev{width:12px;flex:none}#log .entry>div:last-child{flex-shrink:0;white-space:nowrap}#log .entry>div:last-child button{margin:0;padding:7px 10px;font-size:13px}.mealtap small{display:block}#p-dashboard>.quote{margin:0 0 16px}
 </style></head><body>
-<aside id="nav" hidden><div class="brand">Nutri<b>Track</b></div><button data-page="dashboard"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Dashboard</span></button><button data-page="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add food</span></button><button data-page="history"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span>History</span></button><button data-page="goals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Goals</span></button><button data-page="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Profile</span></button><button data-page="feedback"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button><div class="sidebottom"><button id="logout">Log out</button></div></aside>
+<aside id="nav" hidden><div class="brand">Nutri<b>Track</b></div><button data-page="dashboard"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/></svg><span>Dashboard</span></button><button data-page="add"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add food</span></button><button data-page="history"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span>History</span></button><button data-page="goals"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Goals</span></button><button data-page="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg><span>Profile</span></button><button data-page="products"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></svg><span>Products</span></button><button data-page="feedback"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button><div class="sidebottom"><button id="logout">Log out</button></div></aside>
 <main class="solo">
 <div class="top"><div><div class="eyebrow">NutriTrack</div><h1 id="heading">Welcome</h1></div><input type="date" id="date" style="width:165px" hidden></div>
 <p id="sync" class="err"></p>
@@ -117,6 +117,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <label>10. Medical conditions or dietary restrictions (tick all that apply)</label><div class="checks"><label><input type="checkbox" name="med" value="diabetes"> Diabetes or prediabetes</label><label><input type="checkbox" name="med" value="bp"> High blood pressure</label><label><input type="checkbox" name="med" value="heart"> Heart disease or high cholesterol</label><label><input type="checkbox" name="med" value="thyroid"> Thyroid condition</label><label><input type="checkbox" name="med" value="kidney"> Kidney disease</label><label><input type="checkbox" name="med" value="pregnant"> Pregnant or breastfeeding</label><label><input type="checkbox" name="med" value="eating"> Past or present eating disorder</label><label><input type="checkbox" name="med" value="allergy"> Food allergy or intolerance</label><label><input type="checkbox" name="med" value="other"> Something else</label></div><p class="mute">Leave all unticked if none apply. These are saved to your account, and the site owner can see them.</p>
 <p id="qerr" class="err"></p><button class="primary">Save my goals</button></form></div></section>
 
+<section id="p-products" hidden><div class="panel"><h2>Saved products</h2><p class="mute">Added by users of this site. Tap "Nutrition" to see the values. You can rename the ones you added.</p><input id="psearch" type="search" placeholder="Search products" aria-label="Search products"><p class="mute" id="minenote"></p><div id="mine"></div></div></section>
 <section id="p-feedback" hidden><div class="cols"><div>
 <div class="panel"><h2>What people are saying</h2><p class="mute" id="fbsum"></p><div id="fblist"></div></div>
 </div><div><div class="panel"><h2>Share your thoughts</h2><form id="fbform">
@@ -252,11 +253,11 @@ const say=t=>{$("pmsg").textContent=t;$("pmsg").hidden=false};
 const total=(a,i)=>a.reduce((s,e)=>s+(e.v[i]||0),0);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??"";if(cls)e.className=cls;return e};
 const button=(text,fn)=>{const b=make("button",text);b.type="button";b.onclick=fn;return b};
-const TITLES={dashboard:"Daily overview",add:"Add food",history:"Food history",goals:"Nutrition goals",profile:"Your profile",feedback:"Feedback"};
+const TITLES={products:"Saved products",dashboard:"Daily overview",add:"Add food",history:"Food history",goals:"Nutrition goals",profile:"Your profile",feedback:"Feedback"};
 let view="dashboard";
 function page(p){
  if(!user)return;
- if(!ready()&&!["history","profile","feedback"].includes(p))p="goals";
+ if(!ready()&&!["history","profile","feedback","products"].includes(p))p="goals";
  stopScan();view=p;
  for(const k in TITLES)$("p-"+k).hidden=k!==p;
  document.querySelectorAll("aside [data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===p));
@@ -265,6 +266,7 @@ function page(p){
   if(!ready())$("qerr").textContent="The questions have changed. Please check your answers and save again."}
  if(p=="profile")$("pwmsg").textContent="";
  if(p=="feedback")loadFeedback();
+ if(p=="products")catalogue();
  render();scrollTo(0,0);
 }
 const openMeals=new Set();
@@ -532,27 +534,59 @@ function list(){
 }
 function units(){
  const f=choices[$("food").value];
- $("unit").replaceChildren(...(f?[...(f.serv?[new Option(f.serv+" ("+f.sg+" "+(f.su||"g")+")",f.sg)]:[]),new Option(f.su=="ml"?"ml":"grams",1)]:[]));
+ $("unit").replaceChildren(...(f?f.per=="serving"?[new Option("serving",1)]:[...(f.serv?[new Option(f.serv+" ("+f.sg+" "+(f.su||"g")+")",f.sg)]:[]),new Option(f.su=="ml"?"ml":"grams",1)]:[]));
+ if(f&&f.per=="serving"){if($("qty").value>=50)$("qty").value=1}else
  if(f&&!f.serv&&$("qty").value<10)$("qty").value=100;
  if(f&&f.serv&&$("qty").value>=50)$("qty").value=1;
  preview();
 }
+let rows=[];
 async function catalogue(){
- const{data,error}=await db.from("products").select("data").limit(1000);
- if(!error){shared=data.map(r=>r.data);list()}
+ const{data,error}=await db.from("products").select("*").limit(1000);
+ if(error){$("minenote").textContent="Products couldn't be loaded.";return}
+ rows=data.filter(r=>r.data&&typeof r.data.name=="string"&&Array.isArray(r.data.v));
+ shared=rows.map(r=>r.data);list();showProducts();
+}
+function showProducts(){
+ const q=$("psearch").value.trim().toLowerCase(),found=rows.filter(r=>r.data.name.toLowerCase().includes(q)).sort((a,b)=>a.data.name.localeCompare(b.data.name));
+ const names=["Calories","Protein","Total carbohydrate","Total fat",...EXTRA.map(e=>e[0])],units=["kcal","g","g","g",...EXTRA.map(e=>e[1])];
+ $("minenote").textContent=found.length?"":q?"No product matches.":"No saved products yet. Add one from Add food.";
+ $("mine").replaceChildren(...found.map(r=>{
+  const d=r.data,mine=r.created_by===user.id,per=d.per=="serving"?"1 serving":"100 "+(d.su||"g");
+  const box=make("div"),row=make("div","","entry"),info=make("div"),acts=make("div"),more=make("details"),table=make("table");
+  info.append(make("strong",d.name),make("p",`${d.v[0]??"?"} kcal · ${d.v[1]==null?"":d.v[1]+" g protein, "}per ${per}`));
+  if(mine)info.append(make("p",(r.approved===false?"Added by you · waiting for approval":"Added by you")+(r.previous_name?" · was: "+r.previous_name:"")));
+  table.append(...names.map((n,i)=>{const tr=make("tr");tr.append(make("th",n),make("td",d.v[i]==null?"not given":d.v[i]+" "+units[i]));return tr}));
+  more.append(make("summary","Nutrition per "+per+(d.code?" · barcode "+d.code:"")),table);
+  if(mine)acts.append(button("Rename",()=>{
+   const input=make("input");input.value=d.name;input.maxLength=60;input.setAttribute("aria-label","New name for "+d.name);
+   acts.replaceChildren(input,button("Save",()=>rename(r,input.value.trim())),button("Cancel",showProducts));input.focus()}));
+  row.append(info,acts);box.append(row,more);return box}));
+}
+$("psearch").oninput=showProducts;
+async function rename(r,name){
+ const old=r.data.name;
+ if(name===old)return showProducts();
+ if(!/^[A-Za-z0-9 &'(),.%+\/-]{3,60}$/.test(name)||!/[A-Za-z]{2}/.test(name)){$("minenote").textContent="Use the real product name: 3 to 60 English letters and numbers.";return}
+ const{error}=await db.rpc("rename_product",{old_key:r.name_key,new_name:name});
+ if(error){$("minenote").textContent=error.code=="23505"?"A product with that name already exists.":"Couldn't rename it. Please try again later.";return}
+ // the person's own earlier log entries follow the new name
+ Object.values(S.logs).flat().forEach(e=>{if(e.name===old)e.name=name});save();
+ await catalogue();render();toast("Renamed ✓");
 }
 function current(){
  const f=choices[$("food").value];if(!f)return null;
  const g=$("qty").value*$("unit").value;
+ if(f&&f.per=="serving")return g>0?{name:f.name,g,u:"serving",v:f.v.map(x=>x==null?null:x*g)}:null;
  const byServe=OUTSIDE.has(f.name)&&+$("unit").value==f.sg;
  return g>0?{name:f.name,g:byServe?+$("qty").value:g,u:byServe?"serving":f.su||"g",v:f.v.map(x=>x==null?null:x*g/100)}:null;
 }
 function preview(){
  const e=current();
- $("prev").textContent=e?`${Math.round(e.v[0])} kcal · P ${e.v[1].toFixed(1)} g · C ${e.v[2].toFixed(1)} g · F ${e.v[3].toFixed(1)} g`:!choices.length?"Not found. Add it as your own product below.":"Enter an amount.";
+ $("prev").textContent=e?[`${Math.round(e.v[0])} kcal`,...["P","C","F"].map((n,i)=>e.v[i+1]==null?"":`${n} ${e.v[i+1].toFixed(1)} g`)].filter(Boolean).join(" · "):!choices.length?"Not found. Add it as your own product below.":"Enter an amount.";
 }
 $("search").oninput=list;$("food").onchange=units;$("qty").oninput=preview;
-$("unit").onchange=()=>{$("qty").value=$("unit").value==1?100:1;preview()};
+$("unit").onchange=()=>{$("qty").value=$("unit").selectedOptions[0].text=="serving"||$("unit").value!=1?1:100;preview()};
 $("add").onclick=()=>{const e=current();if(e){addEntry({...e,t:$("meal").value});page("dashboard")}};
 $("cadd").onclick=()=>{
  const name=$("cn").value.trim(),serve=$("cu").value=="serving",g=+$("cg").value,u=serve?"serving":kindOf(name)||$("cu").value,n=NEW.map(i=>$(i).value);
@@ -561,12 +595,12 @@ $("cadd").onclick=()=>{
  let note="";
  if($("keep").checked){
   const item={name,code:$("code").value.trim().slice(0,20),v:n.map(x=>x===""?null:+x)},key=name.toLowerCase();
-  item.su=u;
+  if(serve)item.per="serving";else item.su=u;
   if([...FOODS.map(f=>({name:f[0]})),...products()].some(p=>p.name.toLowerCase()==key||(item.code&&p.code===item.code)))note="This product is already in the food list, so it wasn't added again.";
   else if(!/^[A-Za-z0-9 &'(),.%+\/-]{3,60}$/.test(name)||!/[A-Za-z]{2}/.test(name)){$("cerr").textContent="For the shared list, use the real product name (3 to 60 English letters and numbers), or untick the save box.";return}
   else db.from("products").insert({name_key:key,data:item}).then(({error})=>{
    if(error){alert(error.code=="23505"?"Someone has already submitted a product with this name, so yours was not added to the shared list.":"The product couldn't be added to the shared list.");return}
-   shared.push(item);list();alert("Saved. Others will see this product after the site owner approves it.")});
+   shared.push(item);list();catalogue();alert("Saved. Others will see this product after the site owner approves it.")});
  }
  addEntry({name,g,u,t:$("meal").value,v:n.map(x=>x===""?null:x*g/(serve?1:100))});
  ["cn","cg","code",...NEW].forEach(i=>$(i).value="");$("cu").value="g";$("keep").checked=true;fixUnit();list();page("dashboard");if(note)alert(note);
@@ -582,11 +616,10 @@ function fixUnit(){
  for(const o of $("cu").options)o.disabled=!!k&&o.value!="serving"&&o.value!=k;
  if(k&&!serve)$("cu").value=k;
  $("cgl").textContent=serve?"Number of servings":"Amount eaten";
- $("keep").disabled=serve;if(serve)$("keep").checked=false;
- $("unote").textContent=serve?"Type the numbers in the boxes for ONE serving (a best guess is fine). Only calories are needed. Serving entries are not added to the shared list.":k=="ml"?"This looks like a drink, so use ml or serving.":k=="g"?"This looks like a food, so use grams or serving.":"";
+ $("unote").textContent=serve?"Type the numbers in the boxes for ONE serving (a best guess is fine). Only calories are needed.":k=="ml"?"This looks like a drink, so use ml or serving.":k=="g"?"This looks like a food, so use grams or serving.":"";
 }
 $("cn").addEventListener("input",fixUnit);
-$("cu").addEventListener("change",()=>{if($("cu").value!="serving")$("keep").checked=true;fixUnit()});
+$("cu").addEventListener("change",fixUnit);
 $("qf").onsubmit=ev=>{
  ev.preventDefault();
  const p={v:2,med:[...document.querySelectorAll('[name=med]:checked')].map(c=>c.value)};
@@ -608,7 +641,7 @@ async function lookup(code){
  showTab("manual");
  $("code").value=code;["cn",...NEW].forEach(i=>$(i).value="");$("cu").value="g";fixUnit();
  const known=products().find(p=>p.code===code);
- if(known){$("cn").value=known.name;$("cu").value=known.su||"g";fixUnit();known.v.forEach((v,i)=>$(NEW[i]).value=v??"");msg("Found in your food list. Enter the amount and press Add.");return}
+ if(known){$("cn").value=known.name;$("cu").value=known.per=="serving"?"serving":known.su||"g";fixUnit();known.v.forEach((v,i)=>$(NEW[i]).value=v??"");msg("Found in your food list. Enter the amount and press Add.");return}
  msg("Looking it up...");
  try{
   const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,nutriments");
