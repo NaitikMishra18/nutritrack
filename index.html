@@ -66,7 +66,6 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <div class="panel" id="wbox" hidden><h2>Weight</h2><p class="mute" id="wnote"></p><svg id="wline" viewBox="0 0 320 130" role="img" aria-label="Weight over time"></svg>
 <div class="row"><input id="wnew" type="number" step="0.1" placeholder="Today's weight (kg)" aria-label="Today's weight in kg"><button type="button" class="primary" id="wsave">Save</button></div></div>
 <div class="panel"><h2>Last 7 days</h2><p class="mute" id="weeknote"></p><div class="chart" id="week"></div></div>
-<div class="panel"><h2>Quick add</h2><p class="mute">Your recent foods. One tap adds the same amount.</p><div class="chips recent"></div></div>
 <div class="panel"><h2>Other nutrients</h2><table id="more"></table></div>
 </div></div></section>
 
@@ -117,7 +116,7 @@ aside [data-page]{display:flex;align-items:center;gap:11px}
 <label>10. Medical conditions or dietary restrictions (tick all that apply)</label><div class="checks"><label><input type="checkbox" name="med" value="diabetes"> Diabetes or prediabetes</label><label><input type="checkbox" name="med" value="bp"> High blood pressure</label><label><input type="checkbox" name="med" value="heart"> Heart disease or high cholesterol</label><label><input type="checkbox" name="med" value="thyroid"> Thyroid condition</label><label><input type="checkbox" name="med" value="kidney"> Kidney disease</label><label><input type="checkbox" name="med" value="pregnant"> Pregnant or breastfeeding</label><label><input type="checkbox" name="med" value="eating"> Past or present eating disorder</label><label><input type="checkbox" name="med" value="allergy"> Food allergy or intolerance</label><label><input type="checkbox" name="med" value="other"> Something else</label></div><p class="mute">Leave all unticked if none apply. These are saved to your account, and the site owner can see them.</p>
 <p id="qerr" class="err"></p><button class="primary">Save my goals</button></form></div></section>
 
-<section id="p-products" hidden><div class="panel"><h2>Saved products</h2><p class="mute">Added by users of this site. Tap "Nutrition" to see the values. You can rename the ones you added.</p><input id="psearch" type="search" placeholder="Search products" aria-label="Search products"><p class="mute" id="minenote"></p><div id="mine"></div></div></section>
+<section id="p-products" hidden><div class="panel" id="reviewbox" hidden><h2>Edits to review</h2><p class="mute">Compare with the packet. "Reject as wrong" counts against the person: two and they can no longer add or edit products.</p><div id="reviews"></div></div><div class="panel"><h2>Saved products</h2><p class="mute">Added by users of this site. Tap "Nutrition" to see the values. You can rename the ones you added, and correct wrong values. The site owner checks every correction. Two wrong ones and you can no longer add or edit products.</p><input id="psearch" type="search" placeholder="Search products" aria-label="Search products"><p class="mute" id="minenote"></p><div id="mine"></div></div></section>
 <section id="p-feedback" hidden><div class="cols"><div>
 <div class="panel"><h2>What people are saying</h2><p class="mute" id="fbsum"></p><div id="fblist"></div></div>
 </div><div><div class="panel"><h2>Share your thoughts</h2><form id="fbform">
@@ -419,15 +418,20 @@ function renderBalance(){
 const MEALS=["Breakfast","Lunch","Snack","Dinner","Drink","Other"];
 // Shown one per day, in order, so none repeats until all have been shown
 const QUOTES=["Small sips through the day beat one big rush at night.","A balanced plate is built one habit at a time.","Protein at breakfast helps you stay full longer.","Keep a bottle on your desk. You drink what you can see.","Progress comes from most days, not perfect days.","Dal with rice or roti makes a better protein mix than either alone.","Pale yellow urine is a simple sign that you're drinking enough.","One heavy meal doesn't undo a week of good ones.","Whole fruit keeps the fibre that juice leaves behind.","Sleep is part of your training too.","Read the label: serving size changes everything.","Hot days and hard workouts call for extra water.","Add one vegetable before you remove anything.","Curd is an easy, cheap addition to a hostel meal.","Muscles are built during recovery, not only in the gym.","Sweet drinks can carry a lot of sugar without filling you.","Start your morning with a glass of water.","Sprouts and pulses bring both protein and fibre.","Consistency is quieter than motivation, and lasts longer.","Salt hides in pickles, chips and instant noodles.","Eat slowly. Your body takes a while to feel full.","Variety on your plate brings a variety of nutrients.","Don't skip meals to make up for yesterday.","A handful of peanuts or chana is a handy snack.","Water first, then decide if you still want a soft drink.","Your body needs fats too. Choose them well.","Plan tomorrow's breakfast tonight.","Food is fuel, and it is also meant to be enjoyed.","Strength grows when you add a little over time.","Fibre helps digestion, and water helps fibre do its work.","A short walk after meals is a good habit to build.","Compare yourself with last month, not with someone else.","Rotis, rice and millets can all have a place.","Carry a snack so hunger doesn't choose for you.","Rest days are not wasted days.","More water is not always better. Don't force it.","Tracking is for learning, not for judging yourself.","Eggs, paneer, soya and dal are all useful protein sources.","Exam week needs regular meals even more.","Missed a day? Just log the next meal."];
+// 35 ml per kg, plus more for active people; kept between 1.5 and 4 litres
+function waterNeed(){
+ const w=+S.p?.w,act=+S.p?.act;if(!(w>0))return 0;
+ return Math.round(Math.min(4000,Math.max(1500,35*w+(act>=1.725?700:act>=1.55?400:0)))/100)*100;
+}
 function renderWater(){
  const d=picked(),list=S.water?.[d]||[],sum=list.reduce((a,b)=>a+b,0);
  // no suggested goal where extra fluid could be a problem
- const limited=has("kidney")||has("heart")||has("eating"),goal=S.wgoal||(limited?0:2000);
+ const limited=has("kidney")||has("heart")||has("eating")||has("pregnant"),auto=limited?0:waterNeed(),goal=S.wgoal||auto;
  $("wtotal").textContent=goal?`${sum} ml of ${goal} ml`:`${sum} ml`;
  $("watbar").hidden=!goal;$("watfill").style.width=Math.min(100,goal?sum/goal*100:0)+"%";
  $("drops").textContent="💧".repeat(Math.min(20,Math.floor(sum/250)));
- if(document.activeElement!==$("watgoal"))$("watgoal").value=S.wgoal||(limited?"":2000);
- $("watnote").textContent=limited?"Ask your doctor how much fluid is right for you before setting a goal.":sum>=5000?"That's a lot of water. There's no need to force more.":goal&&sum>=goal?"Goal reached ✓":"Needs vary with body size, weather and exercise.";
+ if(document.activeElement!==$("watgoal"))$("watgoal").value=S.wgoal||auto||"";
+ $("watnote").textContent=limited?"Ask your doctor how much fluid is right for you before setting a goal.":sum>=5000?"That's a lot of water. There's no need to force more.":goal&&sum>=goal?"Goal reached ✓":!S.wgoal&&auto?`Your goal: 35 ml for each kg of your weight${+S.p.act>=1.55?", plus extra for activity":""}. Drink more on hot days.`:"Needs vary with body size, weather and exercise.";
  $("undo").disabled=!list.length;
  const n=Math.round(Date.parse(day()+"T00:00:00Z")/864e5);$("quote").textContent="“"+QUOTES[n%QUOTES.length]+"”";
 }
@@ -545,12 +549,47 @@ async function catalogue(){
  const{data,error}=await db.from("products").select("*").limit(1000);
  if(error){$("minenote").textContent="Products couldn't be loaded.";return}
  rows=data.filter(r=>r.data&&typeof r.data.name=="string"&&Array.isArray(r.data.v));
- shared=rows.map(r=>r.data);list();showProducts();
+ shared=rows.map(r=>r.data);list();
+ const st=await db.rpc("my_standing");standing=!st.error&&st.data?st.data:null;
+ showProducts();showReviews();
+}
+let standing=null;
+const NUTRIENTS=()=>[["Calories","kcal"],["Protein","g"],["Total carbohydrate","g"],["Total fat","g"],...EXTRA];
+function editForm(r,box){
+ const d=r.data,inputs=NUTRIENTS().map(([n,u],i)=>{const l=make("label",`${n} (${u})`),x=make("input");x.type="number";x.min="0";x.step="any";x.value=d.v[i]??"";l.append(x);return[l,x]});
+ const form=make("form"),grid=make("div","","formgrid"),msg=make("p","","mute"),send=make("button","Send correction","primary");send.type="submit";
+ grid.append(...inputs.map(x=>x[0]));
+ form.append(make("p",`Copy from the packet, per ${d.per=="serving"?"1 serving":"100 "+(d.su||"g")}. Leave a box empty if the packet doesn't give it.`,"mute"),grid,send,button("Cancel",showProducts),msg);
+ form.onsubmit=async e=>{
+  e.preventDefault();const v=inputs.map(x=>x[1].value===""?null:+x[1].value),per100=d.per!="serving";
+  const bad=v[0]==null?"Calories are needed.":v.some(x=>x<0)?"Values can't be negative.":per100&&(v[0]>900||v.slice(1,9).some(x=>x>100))?"That is more than 100 g of food can hold. Check the numbers.":v[4]>v[2]||v[5]>v[4]||v[7]>v[3]||v[8]>v[3]?"A part can't be bigger than its total (sugar and carbs, or saturated fat and fat).":JSON.stringify(v)==JSON.stringify(d.v)?"You haven't changed anything.":"";
+  if(bad){msg.textContent=bad;return}
+  send.disabled=true;
+  const{error}=await db.rpc("suggest_edit",{key:r.name_key,new_values:v});
+  if(error){send.disabled=false;msg.textContent=/banned/.test(error.message)?"Your account can no longer edit products.":/already waiting/.test(error.message)?"You already have a correction waiting for review.":"Couldn't send it. Please try again later.";return}
+  showProducts();toast("Sent for review ✓");
+ };
+ box.append(form);inputs[0][1].focus();
+}
+async function showReviews(){
+ $("reviewbox").hidden=true;
+ if(!standing?.admin)return;
+ const{data,error}=await db.rpc("pending_edits");
+ if(error||!data.length)return;
+ $("reviewbox").hidden=false;
+ $("reviews").replaceChildren(...data.map(e=>{
+  const box=make("div"),changes=make("ul"),acts=make("div","","row");
+  NUTRIENTS().forEach(([n,u],i)=>{if(e.old_v[i]!==e.new_v[i])changes.append(make("li",`${n}: ${e.old_v[i]??"empty"} → ${e.new_v[i]??"empty"} ${u}`))});
+  const decide=async decision=>{const{error}=await db.rpc("review_edit",{edit_id:e.id,decision});if(error)return toast("Couldn't save that.");catalogue()};
+  acts.append(button("Approve",()=>decide("approved")),button("Reject as wrong",()=>decide("rejected")),button("Ignore, no strike",()=>decide("dismissed")));
+  box.append(make("strong",`${e.name} (per ${e.per=="serving"?"1 serving":e.per})`),changes,acts);return box}));
 }
 function showProducts(){
  const q=$("psearch").value.trim().toLowerCase(),found=rows.filter(r=>r.data.name.toLowerCase().includes(q)).sort((a,b)=>a.data.name.localeCompare(b.data.name));
  const names=["Calories","Protein","Total carbohydrate","Total fat",...EXTRA.map(e=>e[0])],units=["kcal","g","g","g",...EXTRA.map(e=>e[1])];
  $("minenote").textContent=found.length?"":q?"No product matches.":"No saved products yet. Add one from Add food.";
+ if(standing?.strikes>=2)$("minenote").textContent="Your account can no longer add or edit products, because two corrections were rejected as wrong.";
+ else if(standing?.strikes==1)$("minenote").textContent="One of your corrections was rejected. One more and you can no longer add or edit products.";
  $("mine").replaceChildren(...found.map(r=>{
   const d=r.data,mine=r.created_by===user.id,per=d.per=="serving"?"1 serving":"100 "+(d.su||"g");
   const box=make("div"),row=make("div","","entry"),info=make("div"),acts=make("div"),more=make("details"),table=make("table");
@@ -561,7 +600,9 @@ function showProducts(){
   if(mine)acts.append(button("Rename",()=>{
    const input=make("input");input.value=d.name;input.maxLength=60;input.setAttribute("aria-label","New name for "+d.name);
    acts.replaceChildren(input,button("Save",()=>rename(r,input.value.trim())),button("Cancel",showProducts));input.focus()}));
-  row.append(info,acts);box.append(row,more);return box}));
+  row.append(info,acts);box.append(row,more);
+  if(standing&&standing.strikes<2){const fix=button("Wrong values? Correct them",()=>{fix.hidden=true;editForm(r,more)});more.append(fix)}
+  return box}));
 }
 $("psearch").oninput=showProducts;
 async function rename(r,name){
@@ -599,7 +640,7 @@ $("cadd").onclick=()=>{
   if([...FOODS.map(f=>({name:f[0]})),...products()].some(p=>p.name.toLowerCase()==key||(item.code&&p.code===item.code)))note="This product is already in the food list, so it wasn't added again.";
   else if(!/^[A-Za-z0-9 &'(),.%+\/-]{3,60}$/.test(name)||!/[A-Za-z]{2}/.test(name)){$("cerr").textContent="For the shared list, use the real product name (3 to 60 English letters and numbers), or untick the save box.";return}
   else db.from("products").insert({name_key:key,data:item}).then(({error})=>{
-   if(error){alert(error.code=="23505"?"Someone has already submitted a product with this name, so yours was not added to the shared list.":"The product couldn't be added to the shared list.");return}
+   if(error){alert(error.code=="42501"?"Your account can no longer add shared products.":error.code=="23505"?"Someone has already submitted a product with this name, so yours was not added to the shared list.":"The product couldn't be added to the shared list.");return}
    shared.push(item);list();catalogue();alert("Saved. Others will see this product after the site owner approves it.")});
  }
  addEntry({name,g,u,t:$("meal").value,v:n.map(x=>x===""?null:x*g/(serve?1:100))});
