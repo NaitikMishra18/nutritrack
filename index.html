@@ -538,7 +538,7 @@ function list(){
 }
 function units(){
  const f=choices[$("food").value];
- $("unit").replaceChildren(...(f?f.per=="serving"?[new Option("serving",1)]:[...(f.serv?[new Option(f.serv+" ("+f.sg+" "+(f.su||"g")+")",f.sg)]:[]),new Option(f.su=="ml"?"ml":"grams",1)]:[]));
+ $("unit").replaceChildren(...(f?f.per=="serving"?[new Option("serving"+(f.ss?" ("+f.ss+" "+(f.su||"g")+")":""),1)]:[...(f.serv?[new Option(f.serv+" ("+f.sg+" "+(f.su||"g")+")",f.sg)]:[]),new Option(f.su=="ml"?"ml":"grams",1)]:[]));
  if(f&&f.per=="serving"){if($("qty").value>=50)$("qty").value=1}else
  if(f&&!f.serv&&$("qty").value<10)$("qty").value=100;
  if(f&&f.serv&&$("qty").value>=50)$("qty").value=1;
@@ -555,17 +555,40 @@ async function catalogue(){
 }
 let standing=null;
 const NUTRIENTS=()=>[["Calories","kcal"],["Protein","g"],["Total carbohydrate","g"],["Total fat","g"],...EXTRA];
+const basisText=d=>d.per=="serving"?"1 serving"+(d.ss?` (${d.ss} ${d.su||"g"})`:""):"100 "+(d.su||"g");
 function editForm(r,box){
  const d=r.data,inputs=NUTRIENTS().map(([n,u],i)=>{const l=make("label",`${n} (${u})`),x=make("input");x.type="number";x.min="0";x.step="any";x.value=d.v[i]??"";l.append(x);return[l,x]});
  const form=make("form"),grid=make("div","","formgrid"),msg=make("p","","mute"),send=make("button","Send correction","primary");send.type="submit";
  grid.append(...inputs.map(x=>x[0]));
- form.append(make("p",`Copy from the packet, per ${d.per=="serving"?"1 serving":"100 "+(d.su||"g")}. Leave a box empty if the packet doesn't give it.`,"mute"),grid,send,button("Cancel",showProducts),msg);
+ // what the values are for: 100 g, 100 ml, or one whole pack / serving
+ const now=d.per=="serving"?"serving":d.su||"g",kind=kindOf(d.name),pick=make("select"),size=make("input"),unit=make("select"),hint=make("p","","mute");
+ [["g","100 g"],["ml","100 ml"],["serving","1 serving or whole pack"]].forEach(([v,t])=>pick.append(new Option(t,v)));
+ ["g","ml"].forEach(u=>unit.append(new Option(u,u)));
+ pick.value=now;unit.value=d.su||kind||"g";size.type="number";size.min="0";size.step="any";size.value=d.ss||"";size.placeholder="e.g. 200";
+ const label=(text,el)=>{const l=make("label",text);l.append(el);return l},sbox=make("div","","formgrid");
+ sbox.append(label("Size of the serving or pack",size),label("Size is in",unit));
+ const pickLabel=label("Values are for",pick);
+ // changing what the values are for recalculates them from the saved ones
+ const amount=(choice,n)=>choice=="serving"?n:100;
+ const recalc=()=>{
+  sbox.hidden=pick.value!="serving";
+  const from=amount(now,+d.ss),to=amount(pick.value,+size.value),same=pick.value==now&&(now!="serving"||+size.value===+(d.ss||0));
+  const can=!same&&from>0&&to>0;
+  inputs.forEach(([,x],i)=>x.value=d.v[i]==null?"":can?Math.round(d.v[i]*to/from*10)/10:d.v[i]);
+  hint.textContent=can?`I recalculated the numbers for ${to} ${pick.value=="serving"?unit.value:pick.value}. Check them against the packet and change any that differ.`:same?"":pick.value=="serving"&&!(+size.value>0)?"Enter the size, for example 200 for a 200 ml pack.":"Type the numbers from the packet.";
+ };
+ pick.onchange=()=>{if(pick.value!="serving")unit.value=pick.value;recalc()};size.oninput=recalc;unit.onchange=recalc;
+ if(kind){const other=kind=="ml"?"g":"ml";for(const list of[pick,unit])for(const o of list.options)o.disabled=o.value==other&&list.value!=other}
+ sbox.hidden=now!="serving";
+ form.append(pickLabel,sbox,hint,grid,send,button("Cancel",showProducts),msg);
  form.onsubmit=async e=>{
-  e.preventDefault();const v=inputs.map(x=>x[1].value===""?null:+x[1].value),per100=d.per!="serving";
-  const bad=v[0]==null?"Calories are needed.":v.some(x=>x<0)?"Values can't be negative.":per100&&(v[0]>900||v.slice(1,9).some(x=>x>100))?"That is more than 100 g of food can hold. Check the numbers.":v[4]>v[2]||v[5]>v[4]||v[7]>v[3]||v[8]>v[3]?"A part can't be bigger than its total (sugar and carbs, or saturated fat and fat).":JSON.stringify(v)==JSON.stringify(d.v)?"You haven't changed anything.":"";
+  e.preventDefault();const v=inputs.map(x=>x[1].value===""?null:+x[1].value),per100=pick.value!="serving";
+  const basis=per100?{su:pick.value}:{per:"serving",su:unit.value,ss:+size.value>0?+size.value:null};
+  const unchanged=pick.value==now&&(per100||(+size.value||0)===(+d.ss||0)&&(!basis.ss||basis.su==(d.su||"g")));
+  const bad=!per100&&!basis.ss?"Enter the size of the serving or pack.":v[0]==null?"Calories are needed.":v.some(x=>x<0)?"Values can't be negative.":per100&&(v[0]>900||v.slice(1,9).some(x=>x>100))?"That is more than 100 g of food can hold. Check the numbers.":v[4]>v[2]||v[5]>v[4]||v[7]>v[3]||v[8]>v[3]?"A part can't be bigger than its total (sugar and carbs, or saturated fat and fat).":unchanged&&JSON.stringify(v)==JSON.stringify(d.v)?"You haven't changed anything.":"";
   if(bad){msg.textContent=bad;return}
   send.disabled=true;
-  const{error}=await db.rpc("suggest_edit",{key:r.name_key,new_values:v});
+  const{error}=await db.rpc("suggest_edit",{key:r.name_key,new_values:v,new_basis:unchanged?null:basis});
   if(error){send.disabled=false;msg.textContent=/banned/.test(error.message)?"Your account can no longer edit products.":/already waiting/.test(error.message)?"You already have a correction waiting for review.":"Couldn't send it. Please try again later.";return}
   showProducts();toast("Sent for review ✓");
  };
@@ -580,9 +603,10 @@ async function showReviews(){
  $("reviews").replaceChildren(...data.map(e=>{
   const box=make("div"),changes=make("ul"),acts=make("div","","row");
   NUTRIENTS().forEach(([n,u],i)=>{if(e.old_v[i]!==e.new_v[i])changes.append(make("li",`${n}: ${e.old_v[i]??"empty"} → ${e.new_v[i]??"empty"} ${u}`))});
+  if(e.new_per&&e.new_per!==e.per)changes.prepend(make("li",`Values are for: ${e.per} → ${e.new_per}`));
   const decide=async decision=>{const{error}=await db.rpc("review_edit",{edit_id:e.id,decision});if(error)return toast("Couldn't save that.");catalogue()};
   acts.append(button("Approve",()=>decide("approved")),button("Reject as wrong",()=>decide("rejected")),button("Ignore, no strike",()=>decide("dismissed")));
-  box.append(make("strong",`${e.name} (per ${e.per=="serving"?"1 serving":e.per})`),changes,acts);return box}));
+  box.append(make("strong",`${e.name} (per ${e.per})`),changes,acts);return box}));
 }
 function showProducts(){
  const q=$("psearch").value.trim().toLowerCase(),found=rows.filter(r=>r.data.name.toLowerCase().includes(q)).sort((a,b)=>a.data.name.localeCompare(b.data.name));
@@ -591,7 +615,7 @@ function showProducts(){
  if(standing?.strikes>=2)$("minenote").textContent="Your account can no longer add or edit products, because two corrections were rejected as wrong.";
  else if(standing?.strikes==1)$("minenote").textContent="One of your corrections was rejected. One more and you can no longer add or edit products.";
  $("mine").replaceChildren(...found.map(r=>{
-  const d=r.data,mine=r.created_by===user.id,per=d.per=="serving"?"1 serving":"100 "+(d.su||"g");
+  const d=r.data,mine=r.created_by===user.id,per=basisText(d);
   const box=make("div"),row=make("div","","entry"),info=make("div"),acts=make("div"),more=make("details"),table=make("table");
   info.append(make("strong",d.name),make("p",`${d.v[0]??"?"} kcal · ${d.v[1]==null?"":d.v[1]+" g protein, "}per ${per}`));
   if(mine)info.append(make("p",(r.approved===false?"Added by you · waiting for approval":"Added by you")+(r.previous_name?" · was: "+r.previous_name:"")));
@@ -627,7 +651,7 @@ function preview(){
  $("prev").textContent=e?[`${Math.round(e.v[0])} kcal`,...["P","C","F"].map((n,i)=>e.v[i+1]==null?"":`${n} ${e.v[i+1].toFixed(1)} g`)].filter(Boolean).join(" · "):!choices.length?"Not found. Add it as your own product below.":"Enter an amount.";
 }
 $("search").oninput=list;$("food").onchange=units;$("qty").oninput=preview;
-$("unit").onchange=()=>{$("qty").value=$("unit").selectedOptions[0].text=="serving"||$("unit").value!=1?1:100;preview()};
+$("unit").onchange=()=>{$("qty").value=$("unit").selectedOptions[0].text.startsWith("serving")||$("unit").value!=1?1:100;preview()};
 $("add").onclick=()=>{const e=current();if(e){addEntry({...e,t:$("meal").value});page("dashboard")}};
 $("cadd").onclick=()=>{
  const name=$("cn").value.trim(),serve=$("cu").value=="serving",g=+$("cg").value,u=serve?"serving":kindOf(name)||$("cu").value,n=NEW.map(i=>$(i).value);
