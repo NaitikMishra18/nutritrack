@@ -568,16 +568,12 @@ function editForm(r,box){
  const label=(text,el)=>{const l=make("label",text);l.append(el);return l},sbox=make("div","","formgrid");
  sbox.append(label("Size of the serving or pack",size),label("Size is in",unit));
  const pickLabel=label("Values are for",pick);
- // changing what the values are for recalculates them from the saved ones
- const amount=(choice,n)=>choice=="serving"?n:100;
+ // the numbers are never changed for the person: they type what the packet says
  const recalc=()=>{
   sbox.hidden=pick.value!="serving";
-  const from=amount(now,+d.ss),to=amount(pick.value,+size.value),same=pick.value==now&&(now!="serving"||+size.value===+(d.ss||0));
-  const can=!same&&from>0&&to>0;
-  inputs.forEach(([,x],i)=>x.value=d.v[i]==null?"":can?Math.round(d.v[i]*to/from*10)/10:d.v[i]);
-  hint.textContent=can?`I recalculated the numbers for ${to} ${pick.value=="serving"?unit.value:pick.value}. Check them against the packet and change any that differ.`:same?"":pick.value=="serving"&&!(+size.value>0)?"Enter the size, for example 200 for a 200 ml pack.":"Type the numbers from the packet.";
+  hint.textContent=pick.value==now?"":pick.value=="serving"?"Make sure the numbers below are for the whole serving or pack. Change any that aren't.":`Make sure the numbers below are for 100 ${pick.value}. Change any that aren't.`;
  };
- pick.onchange=()=>{if(pick.value!="serving")unit.value=pick.value;recalc()};size.oninput=recalc;unit.onchange=recalc;
+ pick.onchange=()=>{if(pick.value!="serving")unit.value=pick.value;recalc()};
  if(kind){const other=kind=="ml"?"g":"ml";for(const list of[pick,unit])for(const o of list.options)o.disabled=o.value==other&&list.value!=other}
  sbox.hidden=now!="serving";
  form.append(pickLabel,sbox,hint,grid,send,button("Cancel",showProducts),msg);
